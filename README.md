@@ -14,8 +14,8 @@ generic request and approval application.
 ## Current capabilities
 
 - **Requester**: create, edit, and submit requests, and attach files to a draft.
-- **Approver**: work an approval queue, and approve or reject submitted
-  requests.
+- **Approver**: review submitted requests in the approval queue and approve
+  or reject them.
 - **Administrator**: read all requests and inspect the audit history.
 - Attachment list, upload, and download.
 - A fully local demo (`npm run demo`) with fixed demo identities, and Cognito
