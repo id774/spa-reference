@@ -1,9 +1,9 @@
 // backend/src/bff/errors/problem.filter.ts: global exception filter
 //
 // Description:
-// Catches every exception raised inside NestJS handlers and guards and answers
-// it through the shared Problem Details writer, so that no failure leaves in a
-// framework-specific shape.
+// Catches every exception raised inside NestJS handlers and guards. Uses the
+// shared Problem Details writer so all errors use Problem Details rather
+// than a framework-specific format.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference
@@ -24,7 +24,7 @@ import type { Request, Response } from 'express';
 import { APP_SERVICES, type AppServices } from '../app-services.js';
 import { sendProblem } from './problem.js';
 
-/** Global filter: every failure leaves as a Problem Details response. */
+/** Global filter that returns failures as Problem Details responses. */
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
   constructor(@Inject(APP_SERVICES) private readonly services: AppServices) {}
