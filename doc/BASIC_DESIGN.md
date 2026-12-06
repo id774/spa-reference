@@ -55,7 +55,7 @@ The design is governed by the following principles.
   objects stop at infrastructure adapters.
 - **One local business transaction owns one local consistency boundary.**
   Database state that must succeed or fail together is committed together.
-  External systems are not pretended to participate in that transaction.
+  External systems do not participate in that transaction.
 - **External side effects are asynchronous after commit where consistency
   requires it.** Notification intent is recorded transactionally and delivered
   after the business commit.
