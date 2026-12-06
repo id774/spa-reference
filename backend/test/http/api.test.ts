@@ -144,7 +144,7 @@ describe('HTTP API', () => {
       expect(approverRes.status).toBe(403);
     });
 
-    it('stale version beats invalid state; matching version with invalid state is REQUEST_INVALID_STATE', async () => {
+    it('a stale version takes precedence over an invalid state. A matching version with an invalid state returns REQUEST_INVALID_STATE', async () => {
       const draft = await createDraft();
       const submit = await api()
         .post(`/api/requests/${draft.id}/submit`)
