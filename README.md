@@ -80,7 +80,7 @@ npm run demo
 
 `npm run demo` checks the prerequisites, starts PostgreSQL, applies the
 migrations, starts the backend and the frontend, and prints
-`Local demo is ready.` only when all of them answer. Then open
+`Local demo is ready.` only when all of them respond successfully. Then open
 <http://127.0.0.1:5173/>.
 
 You should see a sign-in screen with **Continue as Requester**,
@@ -129,7 +129,7 @@ accepts the demo tokens.
 | OpenAPI validation | `npm run openapi:lint` |
 | Tests | `npm test` |
 | Build | `npm run build` |
-| API client freshness | `npm run api:check` |
+| Generated API client consistency | `npm run api:check` |
 | Prisma validation | `npm run prisma:validate` |
 | CDK synthesis | `npm run synth` |
 
@@ -157,7 +157,7 @@ Details, including the database that the backend tests need, are in
 | --- | --- |
 | [`doc/REQUIREMENTS.md`](doc/REQUIREMENTS.md) | Purpose, scope, and what must exist |
 | [`doc/BASIC_DESIGN.md`](doc/BASIC_DESIGN.md) | Architecture and responsibilities |
-| [`doc/DETAILED_DESIGN.md`](doc/DETAILED_DESIGN.md) | Implementation-significant semantics |
+| [`doc/DETAILED_DESIGN.md`](doc/DETAILED_DESIGN.md) | Detailed implementation requirements |
 | [`doc/POLICY.md`](doc/POLICY.md) | Implementation and maintenance rules |
 | [`doc/VERSIONS`](doc/VERSIONS) | Repository version history |
 | [`doc/INITIAL_SETUP.md`](doc/INITIAL_SETUP.md) | How to set up a new repository this way |
