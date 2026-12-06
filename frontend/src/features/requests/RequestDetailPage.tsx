@@ -5,9 +5,9 @@
 // Approver. The request and its attachments are loaded from GET endpoints, so
 // the screen can always be rebuilt after a reload.
 //
-// It offers edit and submit to the owning Requester and approve and reject
-// with a comment to an Approver, always sending the version it displayed so
-// that conflicts are reported by the server.
+// It allows the owning Requester to edit and submit the request, and an
+// Approver to approve or reject it with a comment. It always sends the
+// displayed version so that the server can report conflicts.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference

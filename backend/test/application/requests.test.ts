@@ -113,7 +113,7 @@ describe('request lifecycle', () => {
     );
   });
 
-  it('a stale version wins over an invalid state', async () => {
+  it('a stale version takes precedence over an invalid state', async () => {
     const core = createCore();
     const created = await core.requests.create(requester, content, 'r@example.com');
     await core.requests.submit(requester, created.id, 1);

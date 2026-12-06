@@ -6,8 +6,8 @@
 # template using the container environment. It runs as part of the nginx
 # entrypoint.
 #
-# A missing required value fails the start-up instead of serving a half
-# configured application, and nothing secret is rendered.
+# If a required value is missing, the container fails to start rather than
+# serve a partially configured application. No secret is rendered.
 #
 # Author: id774 (More info: https://id774.net)
 # Source Code: https://github.com/id774/spa-reference

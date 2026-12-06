@@ -7,7 +7,7 @@
 //
 // Guards are registered in order: authentication first, then the coarse role
 // check. The Problem Details filter is registered globally so that every
-// failure leaves in the same shape.
+// failure is returned in the same format.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference
