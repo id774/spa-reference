@@ -93,7 +93,7 @@ size), each with a **Download** button.
   file.
 - **Accepted files**: PDF (`.pdf`), PNG (`.png`), JPEG (`.jpg`, `.jpeg`), and
   plain text (`.txt`, UTF-8). The file must really be of that type, and the file
-  name extension must match it. Empty files are refused.
+  name extension must match it. Empty files are not accepted.
 - **Size**: 10 MiB by default (the deployment may set a different limit, up to
   100 MiB).
 - **Download**: a Requester can download the files of their own requests in any
