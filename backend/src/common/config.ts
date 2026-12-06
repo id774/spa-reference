@@ -133,8 +133,8 @@ function parseRetryDelays(value: string | undefined): number[] | null {
 
 /**
  * Resolves and validates all configuration. Invalid or missing required values
- * fail bootstrap. Nothing is silently normalized or defaulted around a
- * required capability.
+ * cause startup to fail. Such values are not silently normalized or replaced
+ * with defaults to enable a required capability.
  */
 export function loadConfig(env: Env): AppConfig {
   const problems: string[] = [];
