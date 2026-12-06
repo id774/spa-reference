@@ -15,7 +15,7 @@ Nothing is silently corrected.
 
 | Variable | Required | Default | Purpose | Secret |
 | --- | --- | --- | --- | --- |
-| `APP_MODE` | no | `aws` | Adapter set: `aws` (Cognito, S3, SES, SNS) or `local` (local demo adapters). Any other value fails the start-up. `npm run demo` sets `local`; the CDK stack sets `aws`. | no |
+| `APP_MODE` | no | `aws` | Adapter set: `aws` (Cognito, S3, SES, SNS) or `local` (local demo adapters). Any other value fails the start-up. `npm run demo` sets `local`. The CDK stack sets `aws`. | no |
 | `LOCAL_DATA_DIR` | no | `../.local` | Local mode only: directory for attachments and delivery records. | no |
 | `HOST` | no | `0.0.0.0` (`127.0.0.1` in local mode) | Interface to listen on. | no |
 | `PORT` | no | `3000` | Port to listen on. Integer `1`-`65535`. | no |
@@ -26,7 +26,7 @@ Nothing is silently corrected.
 | `DB_NAME` | with `DB_*` | none | Database name. | no |
 | `DB_USERNAME` | with `DB_*` | none | Database user. URL-encoded when the URL is built. | yes |
 | `DB_PASSWORD` | with `DB_*` | none | Database password. URL-encoded when the URL is built. | yes |
-| `COGNITO_ISSUER` | yes | none | Issuer URL of the Cognito user pool (`https://cognito-idp.<region>.amazonaws.com/<userPoolId>`). Trailing slashes are removed; the JWKS URL is `<issuer>/.well-known/jwks.json`. | no |
+| `COGNITO_ISSUER` | yes | none | Issuer URL of the Cognito user pool (`https://cognito-idp.<region>.amazonaws.com/<userPoolId>`). Trailing slashes are removed. The JWKS URL is `<issuer>/.well-known/jwks.json`. | no |
 | `COGNITO_CLIENT_ID` | yes | none | App client ID that access tokens must carry as `client_id`. | no |
 | `COGNITO_USERINFO_ENDPOINT` | yes | none | Cognito UserInfo endpoint URL, used to obtain the verified email. | no |
 | `AWS_REGION` | yes | none | Region for the S3, SES, and SNS clients. | no |

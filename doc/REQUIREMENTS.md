@@ -56,19 +56,19 @@ those concerns are assembled consistently.
 
 The reference shall demonstrate:
 
-- a React and TypeScript single-page application;
-- a TypeScript backend based on NestJS;
-- a Backend for Frontend boundary for browser-facing access;
+- a React and TypeScript single-page application
+- a TypeScript backend based on NestJS
+- a Backend for Frontend boundary for browser-facing access
 - a modular application structure that starts as one backend deployable and
-  can later be decomposed;
-- representative reusable frontend and backend building blocks;
+  can later be decomposed
+- representative reusable frontend and backend building blocks
 - explicit API contracts between the browser-facing layer and backend
-  capabilities;
+  capabilities
 - persistence, object storage, authentication, email, and notification
-  integration on AWS;
+  integration on AWS
 - common application behavior such as logging, error handling, transaction
-  control, configuration, and auditing;
-- a standard CI pipeline suitable for the reference application; and
+  control, configuration, and auditing
+- a standard CI pipeline suitable for the reference application and
 - documentation that separates current support from future architecture
   concepts.
 
@@ -113,12 +113,12 @@ through forms, lists, detail views, and business operations.
 
 Representative application classes include:
 
-- request and approval systems;
-- administrative applications;
-- customer or account management applications;
-- contract and case management applications;
-- internal operational applications;
-- authenticated B2B applications; and
+- request and approval systems
+- administrative applications
+- customer or account management applications
+- contract and case management applications
+- internal operational applications
+- authenticated B2B applications and
 - similar systems centered on CRUD operations, workflow, authorization, and
   relational transactions.
 
@@ -140,8 +140,8 @@ depends on a specific workplace.
 
 The reference application shall demonstrate three representative roles:
 
-- **Requester**, who creates and submits a request;
-- **Approver**, who reviews a submitted request and approves or rejects it; and
+- **Requester**, who creates and submits a request
+- **Approver**, who reviews a submitted request and approves or rejects it and
 - **Administrator**, who can inspect application state and audit information
   needed to administer the sample.
 
@@ -167,9 +167,9 @@ treating the current source code as the only definition of intended behavior.
 At minimum, the repository shall maintain separate authoritative descriptions
 for:
 
-- requirements and scope;
-- basic architecture and component responsibilities;
-- implementation and maintenance policy; and
+- requirements and scope
+- basic architecture and component responsibilities
+- implementation and maintenance policy and
 - the externally visible HTTP API contract.
 
 Implementation shall conform to those specifications. A change that alters a
@@ -208,25 +208,25 @@ that recur across ordinary transactional web applications.
 
 Frontend examples include:
 
-- application layout and navigation;
-- form controls and validation presentation;
-- lists and tables;
-- dialogs;
-- user-visible notifications;
-- loading and error states; and
+- application layout and navigation
+- form controls and validation presentation
+- lists and tables
+- dialogs
+- user-visible notifications
+- loading and error states and
 - authorization-aware presentation where appropriate.
 
 Backend examples include:
 
-- logging;
-- standardized application errors;
-- authentication and authorization boundaries;
-- transaction handling;
-- configuration;
-- audit recording;
-- object-storage access;
-- email delivery;
-- event or notification publication; and
+- logging
+- standardized application errors
+- authentication and authorization boundaries
+- transaction handling
+- configuration
+- audit recording
+- object-storage access
+- email delivery
+- event or notification publication and
 - provider-specific infrastructure adapters.
 
 The reference is not required to create a custom abstraction for a capability
@@ -238,9 +238,9 @@ a requirement.
 
 The current frontend shall be:
 
-- a web application;
-- implemented with React;
-- implemented in TypeScript; and
+- a web application
+- implemented with React
+- implemented in TypeScript and
 - delivered as a single-page application.
 
 The browser application shall communicate with server-side capabilities through
@@ -284,12 +284,12 @@ client.
 The BFF is the browser-facing server boundary. It is responsible for concerns
 that belong at that boundary, including:
 
-- authentication integration;
-- authorization enforcement at the client-facing boundary;
-- browser-facing API exposure;
-- routing to the business capability that owns a request;
+- authentication integration
+- authorization enforcement at the client-facing boundary
+- browser-facing API exposure
+- routing to the business capability that owns a request
 - request and response adaptation where the browser-facing contract differs
-  from an internal representation; and
+  from an internal representation and
 - correlation and common request context needed for logging and diagnostics.
 
 For a business operation that the BFF does not itself own, the normal BFF
@@ -344,13 +344,13 @@ request or response.
 
 The API contract shall define, where applicable:
 
-- paths and HTTP methods;
-- request parameters;
-- request bodies;
-- response bodies;
-- validation constraints;
-- authentication requirements;
-- successful status codes; and
+- paths and HTTP methods
+- request parameters
+- request bodies
+- response bodies
+- validation constraints
+- authentication requirements
+- successful status codes and
 - error response shapes.
 
 The contract shall remain valid if a backend capability is later implemented in
@@ -511,9 +511,9 @@ the sample uses to demonstrate accountability.
 
 An audit record shall identify, at minimum:
 
-- the relevant business object;
-- the operation or state transition;
-- the acting identity where available; and
+- the relevant business object
+- the operation or state transition
+- the acting identity where available and
 - when the operation occurred.
 
 An audit record is business history. It is not a substitute for an application
@@ -550,7 +550,7 @@ Configuration shall be resolved through a documented path rather than read
 arbitrarily from unrelated modules throughout the application.
 
 A configuration value that selects static BFF routing is deployment-time
-configuration as described in section 10.3; it is not a runtime administration
+configuration as described in section 10.3. It is not a runtime administration
 feature.
 
 Cloud-provider-specific configuration shall remain at the infrastructure
@@ -562,13 +562,13 @@ AWS is the only currently supported cloud platform.
 
 The current reference architecture shall support the following AWS services:
 
-- Application Load Balancer;
-- Amazon ECS;
-- AWS Fargate;
-- Amazon Aurora;
-- Amazon S3;
-- Amazon Cognito;
-- Amazon SES; and
+- Application Load Balancer
+- Amazon ECS
+- AWS Fargate
+- Amazon Aurora
+- Amazon S3
+- Amazon Cognito
+- Amazon SES and
 - Amazon SNS.
 
 These services cover ingress, container execution, relational persistence,
@@ -610,9 +610,9 @@ required.
 Provider-specific behavior shall be kept behind an application-facing boundary
 for capabilities such as:
 
-- object storage;
-- identity integration;
-- email delivery; and
+- object storage
+- identity integration
+- email delivery and
 - notification or event publication.
 
 This requirement exists to keep provider choice from spreading through domain
@@ -633,15 +633,15 @@ The normal CI path shall be able to run without production cloud credentials.
 The CI pipeline shall validate the application concerns relevant to the
 repository, including:
 
-- dependency installation;
-- formatting or formatting verification;
-- linting;
-- TypeScript type checking;
-- unit tests;
-- integration tests that do not require production infrastructure;
-- frontend build;
-- backend build;
-- validation of the OpenAPI contract; and
+- dependency installation
+- formatting or formatting verification
+- linting
+- TypeScript type checking
+- unit tests
+- integration tests that do not require production infrastructure
+- frontend build
+- backend build
+- validation of the OpenAPI contract and
 - container build validation when container definitions are present.
 
 A validation step shall fail the CI run when the condition it is responsible
@@ -661,12 +661,12 @@ The repository is public.
 No implementation, fixture, example, document, configuration, commit message,
 or pull request shall contain:
 
-- a live credential;
-- a real private host name or network address;
-- confidential infrastructure information;
-- customer data;
-- private organizational information;
-- non-public business data; or
+- a live credential
+- a real private host name or network address
+- confidential infrastructure information
+- customer data
+- private organizational information
+- non-public business data or
 - material whose publication depends on access to an internal document.
 
 Examples shall use invented or clearly placeholder data.
@@ -784,22 +784,22 @@ deployed capability according to the concrete requirement at that time.
 The following are explicit current limitations rather than missing
 implementations to be filled automatically:
 
-- web client only;
-- React and TypeScript SPA frontend;
-- NestJS and TypeScript backend;
-- one backend deployable application;
-- AWS infrastructure only;
-- static deployment-time BFF routing;
-- no runtime dynamic route administration;
-- no production microservice topology;
-- no distributed transaction orchestrator;
-- no dedicated multi-service aggregator;
-- no Java backend;
-- no Azure deployment implementation;
-- no Google Cloud deployment implementation;
-- no SSR or SSG mode;
-- no native mobile client;
-- no general workflow engine; and
+- web client only
+- React and TypeScript SPA frontend
+- NestJS and TypeScript backend
+- one backend deployable application
+- AWS infrastructure only
+- static deployment-time BFF routing
+- no runtime dynamic route administration
+- no production microservice topology
+- no distributed transaction orchestrator
+- no dedicated multi-service aggregator
+- no Java backend
+- no Azure deployment implementation
+- no Google Cloud deployment implementation
+- no SSR or SSG mode
+- no native mobile client
+- no general workflow engine and
 - no claim that this architecture covers every class of web application.
 
 A future change may remove one of these limitations only when the corresponding

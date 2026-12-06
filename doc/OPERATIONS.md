@@ -9,7 +9,7 @@ and [`CONFIGURATION.md`](CONFIGURATION.md) for the settings mentioned below.
 
 | Endpoint | Where | Meaning |
 | --- | --- | --- |
-| `GET /health/live` | backend | The process is running. Always `200` with `{"status":"ok"}`; it calls nothing remote. |
+| `GET /health/live` | backend | The process is running. Always `200` with `{"status":"ok"}`. It calls nothing remote. |
 | `GET /health/ready` | backend | `200` with `{"status":"ok"}` when a trivial query to the database succeeds, otherwise `503` with `{"status":"not_ready"}`. It does not call Cognito, S3, SES, or SNS. The ALB backend target group uses it. |
 | `GET /healthz` | frontend | `200` with `ok`, served by nginx. The ALB frontend target group uses it. |
 
@@ -50,7 +50,7 @@ backend task delivers them after the commit.
 
 | Status | Meaning |
 | --- | --- |
-| `PENDING` | Waiting to be delivered; due when `next_attempt_at` has passed. |
+| `PENDING` | Waiting to be delivered and due when `next_attempt_at` has passed. |
 | `PROCESSING` | Claimed by a worker (a lease of 60 seconds by default). |
 | `DELIVERED` | Sent. |
 | `FAILED` | Out of automatic attempts. |
@@ -122,16 +122,16 @@ Only what [`infra/lib/reference-stack.ts`](../infra/lib/reference-stack.ts) sets
 | Aurora cluster | Storage encrypted, deletion protection on, and a snapshot is taken if the cluster is removed with the stack. The stack sets no backup retention period, so the service default applies. |
 | S3 attachment bucket | Retained when the stack is deleted. No lifecycle rule is defined. |
 | Cognito user pool | Retained when the stack is deleted. |
-| CloudWatch log groups | Retained for one month; deleted with the stack. |
+| CloudWatch log groups | Retained for one month and deleted with the stack. |
 
 ## 7. Observing common failures
 
 | Situation | What you see | Where to look |
 | --- | --- | --- |
-| Database unreachable | `/health/ready` returns `503`; the ALB marks the backend target unhealthy; business requests fail with `500 INTERNAL_ERROR`. | `request failed` log lines |
+| Database unreachable | `/health/ready` returns `503`. The ALB marks the backend target unhealthy. Business requests fail with `500 INTERNAL_ERROR`. | `request failed` log lines |
 | Identity provider unavailable | `503 IDENTITY_PROVIDER_UNAVAILABLE` when the Cognito signing keys are needed but cannot be fetched, or when UserInfo cannot be reached. A token whose key is already cached keeps validating. | `jwks retrieval failed`, `userinfo request failed` |
-| Object storage unavailable | `503 OBJECT_STORAGE_UNAVAILABLE` on upload or download; the request and its other data are unaffected. | `object storage write failed`, `object storage read failed` |
-| Notification delivery failing | Business operations succeed; rows stay `PENDING` with growing `attempt_count`, then `FAILED`. | `outbox delivery failed` log lines (fields `deliveryId`, `channel`, `attempt`, `final`) and the `outbox_deliveries` table |
+| Object storage unavailable | `503 OBJECT_STORAGE_UNAVAILABLE` on upload or download. The request and its other data are unaffected. | `object storage write failed`, `object storage read failed` |
+| Notification delivery failing | Business operations succeed. Rows stay `PENDING` with growing `attempt_count`, then `FAILED`. | `outbox delivery failed` log lines (fields `deliveryId`, `channel`, `attempt`, `final`) and the `outbox_deliveries` table |
 | Invalid configuration | The backend exits at start-up with code 1 and a message `Invalid configuration:` listing each problem on standard error. The frontend container exits when a required runtime variable is missing. ECS keeps trying to start replacement tasks. | Container logs |
 | Unexpected error in a request | `500 INTERNAL_ERROR` with a `traceId` and no internal detail. | Search the logs for that `traceId` |
 

@@ -14,13 +14,13 @@ behavior in [`OPERATIONS.md`](OPERATIONS.md).
 - Node.js 24 and `npm ci` at the repository root.
 - To synthesize only (`npm run synth`): nothing else. No AWS account is needed.
 - To deploy:
-  - an AWS account and an authenticated AWS CLI environment (credentials and region);
+  - an AWS account and an authenticated AWS CLI environment (credentials and region)
   - **Docker**, running locally: `cdk deploy` builds the two container images
-    from `backend/Dockerfile` and `frontend/Dockerfile`;
+    from `backend/Dockerfile` and `frontend/Dockerfile`
   - CDK bootstrapping of the target account and region (`npx cdk bootstrap`),
-    which the image assets require;
-  - the public host name for the application (`appDomain`);
-  - optionally an ACM certificate in the same region for HTTPS (`certificateArn`);
+    which the image assets require
+  - the public host name for the application (`appDomain`)
+  - optionally an ACM certificate in the same region for HTTPS (`certificateArn`)
   - a verified SES sender identity for `sesSenderAddress`. The stack does not
     create or verify it, and the state of the SES account (for example sandbox
     restrictions on recipients) is outside the stack.
@@ -33,7 +33,7 @@ The stack `SpaDevelopmentReference`
 | Area | Resources |
 | --- | --- |
 | Network | A VPC over two availability zones with public, private (with egress through one NAT gateway), and isolated subnets. |
-| Ingress | An internet-facing Application Load Balancer. `/api/*` goes to the backend target group (health check `/health/ready`); every other path goes to the frontend target group (health check `/healthz`). |
+| Ingress | An internet-facing Application Load Balancer. `/api/*` goes to the backend target group (health check `/health/ready`). Every other path goes to the frontend target group (health check `/healthz`). |
 | Frontend | An ECS Fargate service (two tasks) running the nginx image on port 8080. |
 | Backend | An ECS Fargate service (two tasks) running the NestJS image on port 3000. |
 | Database | An Aurora PostgreSQL-compatible cluster (Serverless v2, 0.5 to 4 ACU) in the isolated subnets, encrypted, with deletion protection. Its generated credentials are stored in a Secrets Manager secret. |

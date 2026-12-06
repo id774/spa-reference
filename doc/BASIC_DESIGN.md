@@ -161,7 +161,7 @@ routing can resolve the route.
 The backend exposes the browser-facing BFF API under `/api`.
 
 Amazon Cognito is the identity provider. Browser redirects required by the
-authorization flow may go to Cognito; business API traffic goes through the
+authorization flow may go to Cognito. Business API traffic goes through the
 BFF.
 
 The backend is the only application component that connects to Aurora, S3,
@@ -277,15 +277,15 @@ request and approval domain.
 
 Examples include:
 
-- application shell and page layout;
-- form field wrappers;
-- validation-message presentation;
-- buttons and action groups;
-- tables and lists;
-- dialogs;
-- loading indicators;
-- empty states;
-- error presentation; and
+- application shell and page layout
+- form field wrappers
+- validation-message presentation
+- buttons and action groups
+- tables and lists
+- dialogs
+- loading indicators
+- empty states
+- error presentation and
 - user-visible notification components.
 
 A component belongs in `packages/ui` only when its public behavior can be
@@ -336,8 +336,8 @@ List endpoints use cursor pagination with a deterministic order.
 For each list operation, the owning capability applies, in this order:
 
 1. the visibility and state filter that belongs to the caller and the
-   operation;
-2. any optional query filter; and
+   operation
+2. any optional query filter and
 3. the stable sort defined for that list, ending in a unique tie-break key.
 
 Pagination is applied only after those steps. The cursor identifies the
@@ -424,12 +424,12 @@ The SPA does not contain a client secret.
 In AWS mode, the BFF validates the Cognito bearer access token before executing
 an authenticated business operation. At minimum it verifies that:
 
-- the signature is valid against the JWKS of the configured Cognito user pool;
+- the signature is valid against the JWKS of the configured Cognito user pool
 - the signing key identified by the token `kid` exists in the configured
-  issuer JWKS;
-- the JWT `iss` equals the configured Cognito user-pool issuer;
-- the JWT `client_id` equals the configured SPA app-client ID;
-- the JWT `token_use` equals `access`; and
+  issuer JWKS
+- the JWT `iss` equals the configured Cognito user-pool issuer
+- the JWT `client_id` equals the configured SPA app-client ID
+- the JWT `token_use` equals `access` and
 - the JWT `exp` is in the future.
 
 An implementation that only decodes the token without verifying the signature is
@@ -441,7 +441,7 @@ A request whose token fails validation, or that has no token, receives
 The BFF does not accept an ID token as the basis for authorization.
 
 In local mode, Cognito token validation is not invoked. The local identity
-adapter accepts only the fixed demo tokens defined by the detailed design;
+adapter accepts only the fixed demo tokens defined by the detailed design
 unknown tokens fail with `401 AUTHENTICATION_REQUIRED`.
 
 ### 10.2 Application identity
@@ -449,8 +449,8 @@ unknown tokens fail with `401 AUTHENTICATION_REQUIRED`.
 After authentication the BFF passes an application identity value, not an AWS
 SDK object, to the rest of the application. The identity has:
 
-- `subject`;
-- `roles`; and
+- `subject`
+- `roles` and
 - `email`, where an operation needs a verified email.
 
 In AWS mode, `subject` comes from the validated token `sub`, roles come from the
@@ -491,15 +491,15 @@ In AWS mode, the Cognito identity adapter obtains the email address by calling
 the Cognito UserInfo endpoint with the validated access token. The address
 becomes the identity `email` only when all of the following hold:
 
-- the `sub` returned by UserInfo equals the `sub` of the validated token;
-- `email` is present and non-empty; and
+- the `sub` returned by UserInfo equals the `sub` of the validated token
+- `email` is present and non-empty and
 - `email_verified` is `true`.
 
 Creating a request requires a verified email. If the condition is not met, the
 operation fails with `403 FORBIDDEN`.
 
 A failure to reach UserInfo is reported as
-`503 IDENTITY_PROVIDER_UNAVAILABLE`; a UserInfo authentication failure is
+`503 IDENTITY_PROVIDER_UNAVAILABLE`. A UserInfo authentication failure is
 reported as `401 AUTHENTICATION_REQUIRED`.
 
 In local mode, no UserInfo call occurs. The local identity adapter supplies the
@@ -523,9 +523,9 @@ token is available.
 The SPA discards its in-memory tokens and moves to the signed-out state, from
 which the user starts a new Authorization Code with PKCE flow, when:
 
-- no refresh token is available;
-- a refresh attempt fails;
-- the BFF returns `401 AUTHENTICATION_REQUIRED`; or
+- no refresh token is available
+- a refresh attempt fails
+- the BFF returns `401 AUTHENTICATION_REQUIRED` or
 - the in-memory tokens are lost, for example by a page reload.
 
 If a Cognito SSO session still exists, a new authorization started by the user
@@ -684,11 +684,11 @@ The domain owns business state, state-transition rules, and invariants.
 
 It does not:
 
-- call AWS;
-- read environment variables;
-- know HTTP request or response objects;
-- know NestJS controllers;
-- open network connections; or
+- call AWS
+- read environment variables
+- know HTTP request or response objects
+- know NestJS controllers
+- open network connections or
 - emit user-facing HTTP errors directly.
 
 ### 13.2 Application
@@ -697,23 +697,23 @@ The application layer coordinates a use case.
 
 It:
 
-- loads domain state through repository ports;
-- checks use-case authorization that belongs to the capability;
-- invokes domain behavior;
-- controls the local transaction boundary;
-- writes audit records where the use case requires them;
-- records notification or event intent in the outbox; and
+- loads domain state through repository ports
+- checks use-case authorization that belongs to the capability
+- invokes domain behavior
+- controls the local transaction boundary
+- writes audit records where the use case requires them
+- records notification or event intent in the outbox and
 - returns application results.
 
 ### 13.3 Infrastructure
 
 Infrastructure adapters implement external boundaries:
 
-- relational persistence;
-- Cognito integration;
-- S3 object storage;
-- SES email delivery;
-- SNS event publication; and
+- relational persistence
+- Cognito integration
+- S3 object storage
+- SES email delivery
+- SNS event publication and
 - future remote-service HTTP calls.
 
 Provider-specific client types stop here.
@@ -837,20 +837,20 @@ not switch URLs when a capability is extracted.
 
 Owns:
 
-- Request aggregate state;
-- draft creation and update;
-- submission;
-- requester ownership rules; and
+- Request aggregate state
+- draft creation and update
+- submission
+- requester ownership rules and
 - request-level validation.
 
 ### 17.2 Approvals
 
 Owns:
 
-- approval queue queries;
-- approve and reject use cases;
-- Approver authorization;
-- approval decision records; and
+- approval queue queries
+- approve and reject use cases
+- Approver authorization
+- approval decision records and
 - approval state-transition coordination with the Request aggregate.
 
 In the current single database, Requests and Approvals may participate in one
@@ -862,19 +862,19 @@ This does not imply that a future split service may share that transaction.
 
 Owns:
 
-- attachment metadata;
-- association between an attachment and a request;
+- attachment metadata
+- association between an attachment and a request
 - attachment metadata listing for a request, in a stable order, so that
-  attachments remain discoverable after a reload;
-- attachment authorization, including list authorization; and
+  attachments remain discoverable after a reload
+- attachment authorization, including list authorization and
 - object-storage access through the object-storage port.
 
 ### 17.4 Audit
 
 Owns:
 
-- persisted business audit events;
-- administrative audit queries; and
+- persisted business audit events
+- administrative audit queries and
 - immutable audit-history semantics.
 
 It does not own application logs.
@@ -1086,8 +1086,8 @@ transaction as the business state change that caused it.
 
 The business transitions that record outbox deliveries are:
 
-- `REQUEST_SUBMITTED`;
-- `REQUEST_APPROVED`; and
+- `REQUEST_SUBMITTED`
+- `REQUEST_APPROVED` and
 - `REQUEST_REJECTED`.
 
 Each of these transitions records two delivery records in the same transaction:
@@ -1142,10 +1142,10 @@ of the request.
 
 The email payload has at least:
 
-- `to`;
-- `eventType`;
-- `requestId`;
-- `title`; and
+- `to`
+- `eventType`
+- `requestId`
+- `title` and
 - `status`.
 
 The subject is fixed per event type:
@@ -1164,13 +1164,13 @@ audit `details`, a credential, or a token.
 
 The payload of an `EVENT` delivery is a JSON object with at least:
 
-- `eventId`: the outbox delivery ID;
-- `eventType`: `REQUEST_SUBMITTED`, `REQUEST_APPROVED`, or `REQUEST_REJECTED`;
-- `occurredAt`: an RFC 3339 date-time;
-- `requestId`: the request UUID;
-- `actorId`: the identity `subject` of the acting user;
-- `fromStatus`: the request status before the transition;
-- `toStatus`: the request status after the transition; and
+- `eventId`: the outbox delivery ID
+- `eventType`: `REQUEST_SUBMITTED`, `REQUEST_APPROVED`, or `REQUEST_REJECTED`
+- `occurredAt`: an RFC 3339 date-time
+- `requestId`: the request UUID
+- `actorId`: the identity `subject` of the acting user
+- `fromStatus`: the request status before the transition
+- `toStatus`: the request status after the transition and
 - `version`: the request version after the transition.
 
 The SNS message body is this JSON payload. The SNS message attribute
@@ -1297,13 +1297,13 @@ Configuration is resolved once during backend bootstrap.
 
 Configuration groups include:
 
-- HTTP and application settings;
-- Cognito identity settings;
-- Aurora connection settings;
-- S3 bucket and object settings;
-- SES sender settings;
-- SNS topic settings;
-- BFF capability routing; and
+- HTTP and application settings
+- Cognito identity settings
+- Aurora connection settings
+- S3 bucket and object settings
+- SES sender settings
+- SNS topic settings
+- BFF capability routing and
 - outbox retry settings.
 
 Environment variables or deployment-provided configuration may supply values,
@@ -1341,12 +1341,12 @@ message
 
 Logs do not contain:
 
-- bearer tokens;
-- refresh tokens;
-- client secrets;
-- passwords;
-- private keys;
-- full file content; or
+- bearer tokens
+- refresh tokens
+- client secrets
+- passwords
+- private keys
+- full file content or
 - full business payloads merely for convenience.
 
 An infrastructure failure is logged at the boundary that can add useful
@@ -1369,11 +1369,11 @@ relevant state transition.
 
 The set of audit event types is closed:
 
-- `REQUEST_CREATED`;
-- `REQUEST_UPDATED`;
-- `REQUEST_SUBMITTED`;
-- `REQUEST_APPROVED`;
-- `REQUEST_REJECTED`; and
+- `REQUEST_CREATED`
+- `REQUEST_UPDATED`
+- `REQUEST_SUBMITTED`
+- `REQUEST_APPROVED`
+- `REQUEST_REJECTED` and
 - `ATTACHMENT_ADDED`.
 
 ### 27.2 Audited operations
@@ -1407,7 +1407,7 @@ Audit events are append-only through normal application behavior.
 
 Operational log rotation or retention does not delete business audit history.
 
-The administrative audit screen reads `audit_events`; it does not parse
+The administrative audit screen reads `audit_events`. It does not parse
 application logs.
 
 ## 28. Health and readiness
@@ -1664,10 +1664,10 @@ Failures are classified at the boundary that owns them.
 
 Examples:
 
-- malformed request;
-- forbidden operation;
-- missing request;
-- invalid transition;
+- malformed request
+- forbidden operation
+- missing request
+- invalid transition
 - optimistic concurrency conflict.
 
 These are mapped to stable application errors and expected HTTP problem
@@ -1781,10 +1781,10 @@ transactional stores.
 
 It may:
 
-- issue commands to participating services;
-- record process state;
-- observe completed and failed steps;
-- request compensating actions; and
+- issue commands to participating services
+- record process state
+- observe completed and failed steps
+- request compensating actions and
 - resume an interrupted process according to an explicitly designed state
   machine.
 
@@ -1804,7 +1804,7 @@ owned by more than one independently deployed capability.
 
 It may be:
 
-- a module inside the BFF; or
+- a module inside the BFF or
 - a separately deployed backend capability.
 
 The choice is made when a concrete aggregation requirement exists.
@@ -1821,10 +1821,10 @@ language-neutral contracts.
 
 The design therefore keeps these boundaries free from TypeScript-only meaning:
 
-- browser-facing OpenAPI schemas;
-- HTTP status and error semantics;
-- persisted business status values;
-- audit-event meaning; and
+- browser-facing OpenAPI schemas
+- HTTP status and error semantics
+- persisted business status values
+- audit-event meaning and
 - future service contracts when they are introduced.
 
 NestJS decorators, TypeScript class metadata, and Java annotations are
@@ -1846,7 +1846,7 @@ adapters and deployment definitions at those boundaries.
 The design does not attempt to define a lowest-common-denominator cloud API.
 
 Provider-neutrality applies where the application has a provider-independent
-need; it does not require hiding every platform capability behind an arbitrary
+need. It does not require hiding every platform capability behind an arbitrary
 wrapper.
 
 No second-cloud code is included until that cloud is adopted as a current
@@ -1860,10 +1860,10 @@ The reference contains two kinds of reusable material.
 
 Examples:
 
-- `packages/ui`;
-- generated API client machinery;
-- common logging and error handling;
-- infrastructure ports and adapters; and
+- `packages/ui`
+- generated API client machinery
+- common logging and error handling
+- infrastructure ports and adapters and
 - shared transaction and audit mechanisms where they are genuinely reusable.
 
 Applications consume these through explicit interfaces or packages.
@@ -1872,10 +1872,10 @@ Applications consume these through explicit interfaces or packages.
 
 Examples:
 
-- the generic request and approval feature implementation;
-- example pages;
-- example route composition;
-- example deployment configuration; and
+- the generic request and approval feature implementation
+- example pages
+- example route composition
+- example deployment configuration and
 - sample project wiring.
 
 These demonstrate a starting structure and may be modified by an adopting

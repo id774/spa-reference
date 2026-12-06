@@ -238,8 +238,8 @@ decision can be reused.
 
 Treat these as separate decisions:
 
-- whether an operation succeeded;
-- whether later work may continue; and
+- whether an operation succeeded
+- whether later work may continue and
 - whether anything should be reported.
 
 A missing required dependency or input, invalid state, failed invariant, or
@@ -485,7 +485,7 @@ preserve or establish.
 - Do not add a test framework, harness, mock infrastructure, dependency, or
   validation mechanism merely to make a small unrelated change look more
   formal.
-- Passing an automated checker is evidence about an implementation; it is not
+- Passing an automated checker is evidence about an implementation. It is not
   permission to violate policy, specification, or scope.
 - Review the final diff against the base branch and confirm that every changed
   file and every changed line belongs to the approved purpose.
@@ -540,7 +540,7 @@ The authoritative responsibilities are separated as follows:
   concrete browser-facing HTTP contract.
 - this `POLICY.md` defines implementation and maintenance rules.
 - the user, developer, deployment, configuration, and operations guides explain
-  how to use the implementation; they do not override the normative
+  how to use the implementation. They do not override the normative
   specifications above.
 
 The precedence and ownership rules stated by the detailed design remain in
@@ -656,12 +656,12 @@ comment syntax.
 
 The header identifies the file and its purpose. It contains:
 
-- a first line naming the file and summarizing its responsibility;
-- a `Description` section with enough context to understand the file's role;
-- `Author: id774 (More info: https://id774.net)`;
-- `Source Code: https://github.com/id774/spa-reference`;
-- `License: The GPL version 3, or LGPL version 3 (Dual License).`;
-- `Contact: idnanashi@gmail.com`;
+- a first line naming the file and summarizing its responsibility
+- a `Description` section with enough context to understand the file's role
+- `Author: id774 (More info: https://id774.net)`
+- `Source Code: https://github.com/id774/spa-reference`
+- `License: The GPL version 3, or LGPL version 3 (Dual License).`
+- `Contact: idnanashi@gmail.com`
 - a `Version History` section, except for the plain configuration files
   described below.
 
@@ -890,7 +890,7 @@ the design treats them as separate channels.
 A failure in SES, SNS, or the corresponding local recorder does not roll back a
 business transaction that has already committed. Retry, claim expiry, maximum
 attempt, and terminal failure semantics remain those defined by
-`DETAILED_DESIGN.md`; policy does not duplicate those numeric values.
+`DETAILED_DESIGN.md`. Policy does not duplicate those numeric values.
 
 Do not bypass the outbox in local mode merely because the external providers
 have been replaced by local recorders.
@@ -1177,7 +1177,7 @@ The authoritative repository version history is [`VERSIONS`](VERSIONS).
 The initial repository version is `v1.0`, released on `2026-10-03`.
 
 `doc/VERSIONS` is a release-level summary, not a raw commit log. A repository
-version is created only when the maintainer establishes a release boundary; an
+version is created only when the maintainer establishes a release boundary. An
 ordinary implementation, documentation, design, policy, or maintenance change
 does not receive a new repository version automatically.
 

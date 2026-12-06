@@ -3,9 +3,9 @@
 By the end of this guide, you can:
 
 - run the complete application locally with one command, without any cloud
-  account or credential;
-- verify the repository on a new machine;
-- understand what is required for authenticated operation against AWS; and
+  account or credential
+- verify the repository on a new machine
+- understand what is required for authenticated operation against AWS and
 - prepare a deployed AWS environment and complete the representative end-to-end
   demo.
 
@@ -40,7 +40,7 @@ cd spa-reference
 | Git | Cloning. |
 | Node.js 24 and npm | Every milestone. `.nvmrc` selects 24. |
 | A PostgreSQL-compatible database | The automated tests in Milestone 2 (`npm test`) and the migration check. (Milestone 1 provides its own through Docker.) |
-| Docker Engine, the `docker` CLI, and Docker Compose v2 | Milestone 1 (local PostgreSQL). Optional for Milestone 2: a disposable PostgreSQL and the image builds. This is an OS-level prerequisite; `npm ci` does not install it. |
+| Docker Engine, the `docker` CLI, and Docker Compose v2 | Milestone 1 (local PostgreSQL). Optional for Milestone 2: a disposable PostgreSQL and the image builds. This is an OS-level prerequisite. `npm ci` does not install it. |
 | An AWS account, with Cognito, Aurora, S3, SES, SNS, and ECS/Fargate through the CDK stack | Milestone 3 only. |
 
 ### 2.1 Verify Docker before installing repository dependencies
@@ -68,8 +68,8 @@ docker info
 Interpret a failure as follows:
 
 - `docker: command not found` means the Docker CLI is not installed or is not on
-  `PATH`;
-- failure of `docker compose version` means Docker Compose v2 is not available;
+  `PATH`
+- failure of `docker compose version` means Docker Compose v2 is not available
 - failure of `docker info` means the Docker daemon is not running or the current
   user cannot access it.
 
@@ -124,11 +124,11 @@ That is all: no second terminal and no configuration. `npm run demo`:
 1. re-checks the prerequisites (Node.js 24, the Docker CLI, Docker Compose v2,
    access to a running Docker daemon, and free ports `127.0.0.1:5173`,
    `127.0.0.1:3000`, and `127.0.0.1:55432`) and stops with an explanation if one
-   is missing;
+   is missing
 2. starts the local PostgreSQL 17 through `compose.yaml` and waits until it is
-   healthy;
-3. generates the Prisma client and applies the migrations;
-4. starts the backend (`APP_MODE=local`) and the frontend;
+   healthy
+3. generates the Prisma client and applies the migrations
+4. starts the backend (`APP_MODE=local`) and the frontend
 5. waits until the backend answers `http://127.0.0.1:3000/health/ready` and the
    frontend answers `http://127.0.0.1:5173/`.
 
@@ -253,10 +253,10 @@ AWS is not a required next step for using the application.
 | --- | --- |
 | **Node version mismatch.** `Node.js 24 is required` with the expected and actual versions. | Switch to Node.js 24 (`nvm use`), run `npm ci` again, then `npm run demo`. |
 | **Docker missing or stopped.** `the docker command was not found`, or `the Docker daemon is not running`. | Install Docker with Compose v2, or start Docker, then run `npm run demo` again. |
-| **Port in use.** The message names the port: 5173 (frontend), 3000 (backend), or 55432 (database). | Stop the process using it. A previous demo is stopped with `Ctrl+C` in its terminal; a leftover database is stopped with `npm run demo:down`. |
+| **Port in use.** The message names the port: 5173 (frontend), 3000 (backend), or 55432 (database). | Stop the process using it. A previous demo is stopped with `Ctrl+C` in its terminal. A leftover database is stopped with `npm run demo:down`. |
 | **PostgreSQL does not become healthy.** The start step fails or times out. | `docker compose ps` and `docker compose logs postgres` show why. If the data is not needed: `npm run demo:reset`, then `npm run demo`. |
 | **Migration failure.** The migration step fails with Prisma output. | The database may hold an incompatible earlier state: `npm run demo:reset`, then `npm run demo`. Migration files are in `backend/prisma/migrations/`. |
-| **Backend never becomes ready.** The wait times out or the backend exits. | Open `http://127.0.0.1:3000/health/ready` (expect `{"status":"ok"}`) and read the backend log in the terminal. Local mode needs no AWS setting; a missing AWS variable in the log means the backend was not started by `npm run demo`. |
+| **Backend never becomes ready.** The wait times out or the backend exits. | Open `http://127.0.0.1:3000/health/ready` (expect `{"status":"ok"}`) and read the backend log in the terminal. Local mode needs no AWS setting. A missing AWS variable in the log means the backend was not started by `npm run demo`. |
 | **Frontend does not load.** | Open `http://127.0.0.1:5173/` (not `localhost`), and read the frontend output in the terminal. Check that port 5173 is not used by another program. |
 | **A role gets 401 or 403.** The sign-in screen says "did not accept the selection", or pages show an access error. | The backend must be in local mode (its log shows `"mode":"local"`). Select exactly the role you need with **Continue as ...**. If it persists, stop with `Ctrl+C` and run `npm run demo` again, or `npm run demo:reset`. Cognito is not involved in the local path. |
 | **Attachment or delivery record missing.** | Look under `.local/attachments/` and `.local/deliveries/`, or run `npm run demo:deliveries`. Records appear a few seconds after submit or approve. They are removed by `npm run demo:reset`. |
@@ -309,11 +309,11 @@ npm run api:check        # the generated API client is current
 npm run format:check
 npm run lint
 npm run typecheck
-npm run openapi:lint     # warnings are expected; errors are not
+npm run openapi:lint     # warnings are expected, but errors are not
 npm test                 # needs the database from 5.1
 npm run build
 npm run prisma:validate
-npm run synth            # CDK synthesis; needs no AWS account
+npm run synth            # CDK synthesis requires no AWS account
 ```
 
 ### 5.3 Migration validation
@@ -367,11 +367,11 @@ Open `http://localhost:5173/`. The tracked
 `frontend/public/config.json` selects `authMode: "local"`, so the expected
 signed-out screen is the local-demo presentation:
 
-- the SPA loads and moves you to `/signed-out`;
-- the heading **You are signed out** is visible;
+- the SPA loads and moves you to `/signed-out`
+- the heading **You are signed out** is visible
 - the text
   **Local demo: choose a role to continue. No external service is used.** is
-  visible;
+  visible
 - **Continue as Requester**, **Continue as Approver**, and
   **Continue as Administrator** are visible.
 
@@ -391,19 +391,19 @@ application's domain.
 
 You need:
 
-- a reachable PostgreSQL database with the migrations applied;
+- a reachable PostgreSQL database with the migrations applied
 - a real Cognito user pool and a public app client (no secret) using the
   authorization code flow with the `openid` and `email` scopes, with these URLs
   registered:
   - callback: `http://localhost:5173/auth/callback`
   - sign-out: `http://localhost:5173/signed-out`
 - the backend Cognito settings matching that pool (`COGNITO_ISSUER`,
-  `COGNITO_CLIENT_ID`, `COGNITO_USERINFO_ENDPOINT`);
+  `COGNITO_CLIENT_ID`, `COGNITO_USERINFO_ENDPOINT`)
 - the same client ID and the pool's endpoints in your **local, uncommitted**
   copy of `frontend/public/config.json`
-  ([`CONFIGURATION.md`](CONFIGURATION.md), section 2);
+  ([`CONFIGURATION.md`](CONFIGURATION.md), section 2)
 - Cognito users in the `Requester`, `Approver`, and `Administrator` groups
-  (section 8.4 shows the commands), with verified email addresses;
+  (section 8.4 shows the commands), with verified email addresses
 - AWS credentials with access to S3, SES, and SNS (and the matching
   `S3_BUCKET`, `SES_SENDER`, `SNS_TOPIC_ARN`), if you exercise attachments or
   notifications.
@@ -596,16 +596,16 @@ more. Longer procedures are in [`OPERATIONS.md`](OPERATIONS.md) and
 | Backend exits with `Invalid configuration` | A required variable is missing or invalid. | The message lists every problem. Did you export `.env` into the shell? | [`CONFIGURATION.md`](CONFIGURATION.md), section 1 |
 | `/health/ready` returns `503` | The database is unreachable. | `DATABASE_URL` or `DB_*`, network access, and credentials. A URL built from `DB_*` carries no connection parameters such as TLS options. | [`OPERATIONS.md`](OPERATIONS.md), sections 1 and 7 |
 | The frontend shows a configuration error | `config.json` is missing a value or holds a non-URL. | `/config.json` in the browser. In a container, the six `COGNITO_*` / `APP_*` variables. | [`CONFIGURATION.md`](CONFIGURATION.md), section 2 |
-| Sign-in goes to the wrong place or Cognito reports a callback mismatch | The app client's callback or sign-out URL does not match the application's origin; or placeholder `config.json` values. | The app client's registered URLs against `redirectUri` and `postLogoutUri`. | [`CONFIGURATION.md`](CONFIGURATION.md), sections 2 and 3 |
+| Sign-in goes to the wrong place or Cognito reports a callback mismatch | The app client's callback or sign-out URL does not match the application's origin, or placeholder `config.json` values. | The app client's registered URLs against `redirectUri` and `postLogoutUri`. | [`CONFIGURATION.md`](CONFIGURATION.md), sections 2 and 3 |
 | Sign-in succeeds at Cognito but the application returns `401` | The backend validates the access token and rejects it: wrong `COGNITO_ISSUER` or `COGNITO_CLIENT_ID`. | The backend settings against the pool and app client. | [`CONFIGURATION.md`](CONFIGURATION.md), section 1 |
-| The user has no business navigation, or gets `403` | The user is in none of the three groups (the application then shows a notice and no navigation), or the wrong one. | The user's Cognito groups; group names are exact and case-sensitive. | [`USER_GUIDE.md`](USER_GUIDE.md), section 1 |
+| The user has no business navigation, or gets `403` | The user is in none of the three groups (the application then shows a notice and no navigation), or the wrong one. | The user's Cognito groups. Group names are exact and case-sensitive. | [`USER_GUIDE.md`](USER_GUIDE.md), section 1 |
 | The Requester cannot create a request | No verified email address (`403`). | `email_verified` on the Cognito user. | [`DEPLOYMENT.md`](DEPLOYMENT.md), section 4 |
 | An attachment operation returns `503` | Object storage is unavailable or not permitted. | `S3_BUCKET`, AWS credentials or task role, and the `object storage ... failed` log lines. | [`OPERATIONS.md`](OPERATIONS.md), sections 5 and 7 |
 | Notification rows become `FAILED` | SES or SNS calls failed repeatedly. | `last_error` in `outbox_deliveries` and the `outbox delivery failed` log lines. | [`OPERATIONS.md`](OPERATIONS.md), section 3 |
 | Email does not arrive | SES sandbox or an unverified sender or recipient. | Verification of `SES_SENDER` and of the recipient in SES. | [`DEPLOYMENT.md`](DEPLOYMENT.md), section 1 |
 | `cdk deploy` cannot build image assets | Docker is not available or not running. | `docker info`. (`npm run synth` does not need Docker.) | [`DEPLOYMENT.md`](DEPLOYMENT.md), section 1 |
 | `cdk deploy` fails on the Cognito domain | `cognitoDomainPrefix` is already taken in the region. | Choose another prefix. | [`CONFIGURATION.md`](CONFIGURATION.md), section 3 |
-| The deployed host name does not resolve | DNS for `appDomain` is not set; the stack does not manage it. | A record or alias to the `LoadBalancerDnsName` output. | [`DEPLOYMENT.md`](DEPLOYMENT.md), section 4 |
+| The deployed host name does not resolve | DNS for `appDomain` is not set. The stack does not manage it. | A record or alias to the `LoadBalancerDnsName` output. | [`DEPLOYMENT.md`](DEPLOYMENT.md), section 4 |
 
 ## 13. Screenshots of a successful local demo
 

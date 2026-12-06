@@ -168,11 +168,11 @@ screen, the action, and what you should see.
 | --- | --- | --- |
 | Signed-out screen | Press **Continue as Requester**. | **My Requests** ("There are no requests yet." on a fresh environment). |
 | My Requests | Press **Create Request**. | The **Create Request** form. |
-| Create Request | Enter a title and a description; press **Create draft**. | **Request Detail** with status `DRAFT` and "No attachments". |
-| Request Detail | Under **Edit Draft Request**, change the title; press **Save draft**. | "Draft saved." and the new title. |
-| Request Detail | Under **Attach a file**, choose a small PDF, PNG, JPEG, or text file; press **Upload**. | "Attachment uploaded." and the file listed under **Attachments**. |
+| Create Request | Enter a title and a description, then press **Create draft**. | **Request Detail** with status `DRAFT` and "No attachments". |
+| Request Detail | Under **Edit Draft Request**, change the title, then press **Save draft**. | "Draft saved." and the new title. |
+| Request Detail | Under **Attach a file**, choose a small PDF, PNG, JPEG, or text file, then press **Upload**. | "Attachment uploaded." and the file listed under **Attachments**. |
 | Request Detail | Press **Download** on the file. | The file is saved and opens. |
-| Request Detail | Press **Submit**. | "Request submitted." and status `SUBMITTED`; the edit form and upload controls disappear. |
+| Request Detail | Press **Submit**. | "Request submitted." and status `SUBMITTED`. The edit form and upload controls disappear. |
 | Any page | Press **Sign out**. | The signed-out screen. |
 
 ### 7.2 Approver
@@ -180,9 +180,9 @@ screen, the action, and what you should see.
 | Screen | Action | Expected visible result |
 | --- | --- | --- |
 | Signed-out screen | Press **Continue as Approver**. | The **Approval Queue**. |
-| Approval Queue | Find the submitted request; open it. | **Request Review** with status `SUBMITTED` and the attachment listed. |
+| Approval Queue | Find the submitted request and open it. | **Request Review** with status `SUBMITTED` and the attachment listed. |
 | Request Review | Press **Download** on the attachment. | The file is saved. |
-| Request Review | Press **Approve**, optionally type a comment, press **Confirm**. | "Request approved." and status `APPROVED`; the buttons are gone. |
+| Request Review | Press **Approve**, optionally type a comment, press **Confirm**. | "Request approved." and status `APPROVED`. The buttons are gone. |
 | Any page | **Sign out**. | The signed-out screen. |
 
 To see the other outcome, repeat 7.1 and 7.2 with a second request and press
@@ -202,7 +202,7 @@ To see the other outcome, repeat 7.1 and 7.2 with a second request and press
 | --- | --- | --- |
 | Signed-out screen | Press **Continue as Administrator**. | **All Requests**. |
 | All Requests | Open the request. | **Request Detail**, read-only, with the attachment and `APPROVED`. |
-| Audit | Open **Audit**; enter the request's ID and press **Filter**. | The events of that request: `REQUEST_CREATED`, `REQUEST_UPDATED`, `ATTACHMENT_ADDED`, `REQUEST_SUBMITTED`, `REQUEST_APPROVED`, newest first. |
+| Audit | Open **Audit**, then enter the request's ID and press **Filter**. | The events of that request: `REQUEST_CREATED`, `REQUEST_UPDATED`, `ATTACHMENT_ADDED`, `REQUEST_SUBMITTED`, `REQUEST_APPROVED`, newest first. |
 
 In the local demo, also run `npm run demo:deliveries`. It lists the submit and
 approve emails and events that were recorded, including the state transitions

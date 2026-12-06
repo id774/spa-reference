@@ -90,11 +90,11 @@ specification work can begin.
 
 At minimum, establish:
 
-- repository name;
-- repository visibility;
-- primary branch;
-- repository ownership;
-- intended high-level purpose; and
+- repository name
+- repository visibility
+- primary branch
+- repository ownership
+- intended high-level purpose and
 - the location of repository documentation.
 
 For this development approach, repository-wide documents live under `doc/`
@@ -145,20 +145,20 @@ The requirements document defines what the system is and what it is not.
 
 It shall establish, as applicable:
 
-- purpose;
-- target users or application class;
-- supported scope;
-- non-scope;
-- current capabilities;
-- future or conceptual capabilities;
-- externally observable behavior;
-- public interfaces that must exist;
-- security and privacy requirements;
-- compatibility requirements;
-- operational requirements;
-- testing and CI requirements;
-- deployment targets;
-- data and persistence requirements; and
+- purpose
+- target users or application class
+- supported scope
+- non-scope
+- current capabilities
+- future or conceptual capabilities
+- externally observable behavior
+- public interfaces that must exist
+- security and privacy requirements
+- compatibility requirements
+- operational requirements
+- testing and CI requirements
+- deployment targets
+- data and persistence requirements and
 - the boundary between current support and future direction.
 
 The requirements document shall not contain unnecessary implementation detail.
@@ -184,22 +184,22 @@ and component level.
 
 It shall define, as applicable:
 
-- runtime topology;
-- major components;
-- component responsibilities;
-- dependency direction;
-- browser, API, backend, database, and external-service boundaries;
-- data flow;
-- control flow;
-- persistence model;
-- transaction boundaries;
-- authentication and authorization boundaries;
-- error and failure boundaries;
-- logging and audit responsibilities;
-- configuration boundaries;
-- deployment shape;
-- test boundaries;
-- current architectural invariants; and
+- runtime topology
+- major components
+- component responsibilities
+- dependency direction
+- browser, API, backend, database, and external-service boundaries
+- data flow
+- control flow
+- persistence model
+- transaction boundaries
+- authentication and authorization boundaries
+- error and failure boundaries
+- logging and audit responsibilities
+- configuration boundaries
+- deployment shape
+- test boundaries
+- current architectural invariants and
 - future extraction or extension boundaries where requirements require them.
 
 The basic design shall not pre-implement future architecture.
@@ -213,13 +213,13 @@ when those choices do not alter the requirements or architecture.
 
 Examples include:
 
-- exact file names;
-- class names;
-- private helper structure;
-- package manager;
-- ORM;
-- test runner;
-- logging library; and
+- exact file names
+- class names
+- private helper structure
+- package manager
+- ORM
+- test runner
+- logging library and
 - Infrastructure as Code tool.
 
 Those choices may be delegated to detailed design or implementation work if the
@@ -235,15 +235,15 @@ basic design.
 
 Typical reasons include:
 
-- a complex state machine;
-- non-trivial retry and recovery semantics;
-- a public binary or file format;
-- a complex protocol;
-- migration sequencing;
-- distributed consistency rules;
-- a security-sensitive control flow;
-- a detailed batch-processing algorithm;
-- a compatibility-sensitive internal extension mechanism; or
+- a complex state machine
+- non-trivial retry and recovery semantics
+- a public binary or file format
+- a complex protocol
+- migration sequencing
+- distributed consistency rules
+- a security-sensitive control flow
+- a detailed batch-processing algorithm
+- a compatibility-sensitive internal extension mechanism or
 - another design where several plausible implementations would produce
   materially different behavior.
 
@@ -276,15 +276,15 @@ If the answer is no, implementation shall not begin.
 
 Inspect at least:
 
-- `doc/REQUIREMENTS.md`;
-- `doc/BASIC_DESIGN.md`;
-- any detailed-design document;
-- repository policy;
-- public API or protocol contract;
-- data contract where one is required;
-- migration or schema contract where one is required;
-- security policy where one is required;
-- test and CI policy; and
+- `doc/REQUIREMENTS.md`
+- `doc/BASIC_DESIGN.md`
+- any detailed-design document
+- repository policy
+- public API or protocol contract
+- data contract where one is required
+- migration or schema contract where one is required
+- security policy where one is required
+- test and CI policy and
 - deployment requirements.
 
 Not every repository needs every document.
@@ -300,12 +300,12 @@ decision to another authoritative artifact that does not exist.
 Examples:
 
 - requirements say implementation rules belong to `POLICY.md`, but
-  `POLICY.md` does not exist;
+  `POLICY.md` does not exist
 - basic design says retry defaults are defined by policy, but policy does not
-  define them;
+  define them
 - requirements say OpenAPI is the public HTTP contract, but no OpenAPI document
-  exists;
-- implementation depends on a file format whose schema is not defined;
+  exists
+- implementation depends on a file format whose schema is not defined
 - deployment depends on a configuration contract that has not been specified.
 
 These are specification defects, not implementation details.
@@ -319,14 +319,14 @@ architecture or product decisions.
 
 If the instruction starts accumulating sections that repeat or invent:
 
-- endpoint definitions;
-- request or response schemas;
-- transaction rules;
-- retry defaults;
-- authorization rules;
-- state transitions;
-- supported platform decisions;
-- future-versus-current classification; or
+- endpoint definitions
+- request or response schemas
+- transaction rules
+- retry defaults
+- authorization rules
+- state transitions
+- supported platform decisions
+- future-versus-current classification or
 - other normative system behavior,
 
 stop and determine whether those items belong in an authoritative repository
@@ -338,13 +338,13 @@ If they do, add or correct that document first.
 
 The repository is implementation-ready only when:
 
-- requirements are internally consistent;
-- basic design realizes the requirements without silently expanding them;
-- required detailed design is complete;
-- implementation policy exists when implementation rules are delegated to it;
-- required public contracts exist;
-- current and future scope are distinguishable;
-- no implementation-critical placeholder remains; and
+- requirements are internally consistent
+- basic design realizes the requirements without silently expanding them
+- required detailed design is complete
+- implementation policy exists when implementation rules are delegated to it
+- required public contracts exist
+- current and future scope are distinguishable
+- no implementation-critical placeholder remains and
 - remaining undecided items are legitimate implementation details.
 
 Record no "temporary exception" that allows implementation to begin while a
@@ -361,14 +361,14 @@ The implementation instruction should therefore be small.
 
 Its normal form is:
 
-1. identify the repository and base branch;
-2. identify the authoritative documents;
+1. identify the repository and base branch
+2. identify the authoritative documents
 3. instruct the implementer to implement the current scope defined by those
-   documents;
-4. state which detailed-design categories are delegated;
-5. prohibit implementation of future or conceptual scope;
-6. state test and validation requirements;
-7. define branch, commit, push, and pull-request requirements; and
+   documents
+4. state which detailed-design categories are delegated
+5. prohibit implementation of future or conceptual scope
+6. state test and validation requirements
+7. define branch, commit, push, and pull-request requirements and
 8. define completion and blocker conditions.
 
 Do not copy the requirements and basic design into the implementation
@@ -386,16 +386,16 @@ README.
 
 The initial implementation task may delegate details such as:
 
-- file and symbol selection;
-- class and function decomposition;
-- private data structures;
-- framework wiring;
-- package-manager details;
-- ORM selection where not otherwise fixed;
-- test-file placement;
-- mock and fixture implementation;
-- logging-library selection;
-- IaC-tool selection; and
+- file and symbol selection
+- class and function decomposition
+- private data structures
+- framework wiring
+- package-manager details
+- ORM selection where not otherwise fixed
+- test-file placement
+- mock and fixture implementation
+- logging-library selection
+- IaC-tool selection and
 - validation command selection.
 
 Delegation is permitted only where different choices do not change an
@@ -419,20 +419,20 @@ Validate the repository according to its policy and specifications.
 
 Typical validation includes:
 
-- reproducible dependency installation;
-- formatting;
-- lint;
-- static or type checking;
-- unit tests;
-- integration tests;
-- contract tests;
-- frontend tests where applicable;
-- build;
-- container build;
-- schema or migration validation;
-- API-contract validation;
-- deployment-definition validation;
-- credential and private-information checks; and
+- reproducible dependency installation
+- formatting
+- lint
+- static or type checking
+- unit tests
+- integration tests
+- contract tests
+- frontend tests where applicable
+- build
+- container build
+- schema or migration validation
+- API-contract validation
+- deployment-definition validation
+- credential and private-information checks and
 - final diff and scope checks.
 
 Validation requirements come from the repository, not from an arbitrary generic
@@ -452,30 +452,30 @@ It is not a development diary.
 
 Do not make the normal README say:
 
-- implementation has not started;
-- a future task will add the application;
-- the repository is currently waiting for another phase; or
+- implementation has not started
+- a future task will add the application
+- the repository is currently waiting for another phase or
 - temporary work-in-progress details that cease to be true after initial
   implementation.
 
 The README should explain, as applicable:
 
-- what the repository is;
-- what it demonstrates;
-- supported scope;
-- principal features;
-- architecture overview;
-- technology stack;
-- installation or setup;
-- local execution;
-- testing;
-- deployment;
-- repository structure;
-- authoritative documents;
-- primary branch; and
+- what the repository is
+- what it demonstrates
+- supported scope
+- principal features
+- architecture overview
+- technology stack
+- installation or setup
+- local execution
+- testing
+- deployment
+- repository structure
+- authoritative documents
+- primary branch and
 - license.
 
-The README summarizes authoritative documents; it does not replace them.
+The README summarizes authoritative documents. It does not replace them.
 
 If implementation exposed a genuine defect in the requirements, design, policy,
 or contract, correct the authoritative document deliberately. Do not silently
@@ -488,13 +488,13 @@ depends on actual implementation details.
 
 Examples include:
 
-- operations;
-- deployment;
-- local development;
-- configuration reference;
-- migration procedures;
-- troubleshooting;
-- generated API reference; and
+- operations
+- deployment
+- local development
+- configuration reference
+- migration procedures
+- troubleshooting
+- generated API reference and
 - release procedures.
 
 Do not write detailed operational instructions before the relevant behavior
@@ -510,20 +510,20 @@ release-quality review.
 
 Confirm that:
 
-- implementation matches requirements;
-- implementation matches basic design;
-- implementation policy is followed;
-- public contracts match implementation;
-- tests and CI enforce the intended behavior;
-- documentation describes the completed system;
-- no development-only placeholder is presented as permanent behavior;
-- no future capability is accidentally presented as current;
-- no secret or private information is present;
-- license files are present and consistent;
+- implementation matches requirements
+- implementation matches basic design
+- implementation policy is followed
+- public contracts match implementation
+- tests and CI enforce the intended behavior
+- documentation describes the completed system
+- no development-only placeholder is presented as permanent behavior
+- no future capability is accidentally presented as current
+- no secret or private information is present
+- license files are present and consistent
 - repository versioning policy and the planned initial version record are
-  consistent;
+  consistent
 - source-file version-history rules, when used, are consistent with the
-  repository versioning policy; and
+  repository versioning policy and
 - repository history and pull requests contain only the intended scope.
 
 If the review finds a specification defect, correct the authoritative
