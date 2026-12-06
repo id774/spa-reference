@@ -94,7 +94,7 @@ The screens are described in
 
 | Command | Effect |
 | --- | --- |
-| `Ctrl+C` | Stops the frontend and backend. The database and all data are kept; `npm run demo` resumes. |
+| `Ctrl+C` | Stops the frontend and backend. The database and all data are kept. `npm run demo` resumes. |
 | `npm run demo:down` | Stops the local database. The data is kept. |
 | `npm run demo:reset` | Removes all local demo data, for a blank start. |
 | `npm run demo:deliveries` | Shows the recorded emails and events. |
