@@ -151,7 +151,7 @@ describe('attachment HTTP behavior', () => {
     expect(noFile.status).toBe(400);
   });
 
-  it('enforces role, ownership, and state; unauthenticated callers get 401 first', async () => {
+  it('enforces role, ownership, and state, returning 401 first for unauthenticated callers', async () => {
     expect((await upload('tok-approver', PDF, 'a.pdf', 'application/pdf')).status).toBe(403);
     expect((await upload('tok-other', PDF, 'a.pdf', 'application/pdf')).status).toBe(403);
     const unauthenticated = await api()

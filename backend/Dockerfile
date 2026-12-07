@@ -7,7 +7,7 @@
 # non-root node user.
 #
 # The build context is the repository root. Normal startup never runs
-# migrations; they use the separate migrate:deploy command. The container
+# migrations. They use the separate migrate:deploy command. The container
 # listens on port 3000.
 #
 # Author: id774 (More info: https://id774.net)
@@ -55,5 +55,5 @@ COPY backend/prisma backend/prisma
 COPY backend/prisma.config.ts backend/prisma.config.ts
 USER node
 EXPOSE 3000
-# Normal startup never runs migrations; they use the separate `migrate:deploy` command.
+# Normal startup never runs migrations. They use the separate `migrate:deploy` command.
 CMD ["node", "backend/dist/main.js"]

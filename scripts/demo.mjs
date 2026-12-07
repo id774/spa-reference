@@ -172,7 +172,7 @@ function setup() {
   step('Applying database migrations', npm, ['run', 'migrate:deploy'], {
     env: backendEnv,
     onFailure:
-      'The migration output is above; migration files are in backend/prisma/migrations/.\n' +
+      'The migration output is above. Migration files are in backend/prisma/migrations/.\n' +
       'To start from a clean database: npm run demo:reset',
   });
 }
@@ -327,8 +327,8 @@ async function runAll() {
       `the backend (${BACKEND_READY_URL})`,
       () => httpOk(BACKEND_READY_URL, async (r) => (await r.json()).status === 'ok'),
       [backend],
-      `Check ${BACKEND_READY_URL} directly and the backend log above. Local mode needs no AWS setting; ` +
-        'see doc/GETTING_STARTED.md, section "First-run troubleshooting".',
+      `Check ${BACKEND_READY_URL} directly and the backend log above. Local mode needs no AWS setting. ` +
+        'See doc/GETTING_STARTED.md, section "First-run troubleshooting".',
     );
     await waitUntil(
       `the frontend (${SPA_URL})`,

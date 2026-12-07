@@ -226,7 +226,7 @@ export function loadConfig(env: Env): AppConfig {
     const mode = env[`CAPABILITY_${name.toUpperCase()}_MODE`] ?? 'local';
     if (mode !== 'local') {
       problems.push(
-        `CAPABILITY_${name.toUpperCase()}_MODE must be "local"; remote capabilities are not part of the current implementation`,
+        `CAPABILITY_${name.toUpperCase()}_MODE must be "local". Remote capabilities are not part of the current implementation`,
       );
     }
   }

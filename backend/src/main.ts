@@ -8,7 +8,7 @@
 // server, and the database connection in that order.
 //
 // The only runtime mode switch (local or aws) is applied here through
-// createAdapters; nothing below this file reads the environment. Invalid
+// createAdapters. Nothing below this file reads the environment. Invalid
 // required configuration is a startup failure that writes a message to
 // standard error and exits with status 1. Configuration names and defaults are
 // documented in doc/CONFIGURATION.md.
@@ -45,7 +45,7 @@ import { PrismaPersistence } from './infrastructure/persistence/prisma-persisten
 import { OutboxWorker } from './outbox/outbox-worker.js';
 
 async function main(): Promise<void> {
-  // Configuration is resolved once, here; nothing below reads the environment.
+  // Configuration is resolved once, here. Nothing below reads the environment.
   const config = loadConfig(process.env);
   const logger = createLogger(config.logLevel);
 
@@ -79,7 +79,7 @@ async function main(): Promise<void> {
   worker.start();
   if (config.mode === 'local') {
     logger.warn(
-      'local demo mode: demo bearer tokens are accepted and nothing leaves this machine; never expose this process',
+      'local demo mode: demo bearer tokens are accepted and nothing leaves this machine. Never expose this process',
       { dataDir: config.local.dataDir },
     );
   }

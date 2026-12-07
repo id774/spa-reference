@@ -44,10 +44,10 @@ info:
     Evaluation order for a business operation: authentication, coarse role,
     structural validation (path, query, content type, body), resource lookup,
     resource authorization, version, state. The first failing step determines
-    the response; in particular, when a supplied `version` is stale and the
+    the response. In particular, when a supplied `version` is stale and the
     current state is also invalid, the response is `409 CONCURRENCY_CONFLICT`.
     An unknown path is `404 ROUTE_NOT_FOUND` and an unsupported method on a known
-    path is `405 METHOD_NOT_ALLOWED`; both are Problem responses. The detailed
+    path is `405 METHOD_NOT_ALLOWED`. Both are Problem responses. The detailed
     processing semantics are defined in `doc/DETAILED_DESIGN.md`. Expected failures use `application/problem+json` with a
     stable application `code` and a `traceId`.
 servers:
@@ -73,7 +73,7 @@ paths:
         Requires a valid bearer access token and no application role. A caller
         with no recognized role receives `200` with an empty `roles` array.
 
-        The roles are for presentation only; server-side authorization on every
+        The roles are for presentation only. Server-side authorization on every
         operation remains authoritative and never relies on a value sent back
         by the browser.
       responses:
@@ -127,7 +127,7 @@ paths:
       summary: Create a request in DRAFT state
       description: |
         Requires the Requester role and a verified email address on the caller's
-        identity; otherwise `403 FORBIDDEN`. The `requesterId` of the created
+        identity. Otherwise, the response is `403 FORBIDDEN`. The `requesterId` of the created
         request is the caller's subject. If the identity provider's UserInfo
         endpoint is unavailable the response is
         `503 IDENTITY_PROVIDER_UNAVAILABLE`. The title is trimmed before
@@ -195,7 +195,7 @@ paths:
         Requires the Requester role and ownership of the request (otherwise
         `403 FORBIDDEN`). A stale `version` is `409 CONCURRENCY_CONFLICT`, and
         this takes precedence over a state error. With a matching version, only a
-        request in `DRAFT` state can be updated; otherwise
+        request in `DRAFT` state can be updated. Otherwise, the response is
         `409 REQUEST_INVALID_STATE`.
       requestBody:
         required: true
@@ -397,13 +397,13 @@ paths:
 
         Requester: attachments of an own request, in any request state.
         Approver: attachments of a request in `SUBMITTED` state. Administrator:
-        attachments of any request. Otherwise `403 FORBIDDEN`; a caller with none
+        attachments of any request. Otherwise, the response is `403 FORBIDDEN`. A caller with none
         of these roles receives `403` before the existence of the request is
         revealed. A request that does not exist is `404 REQUEST_NOT_FOUND`.
 
         Order: `createdAt` ascending, then `id` ascending. Pagination is applied
         after the authorization check. The cursor is bound to this endpoint and to
-        the `requestId`; using it with another request is a
+        the `requestId`. Using it with another request results in
         `400 VALIDATION_ERROR`.
       parameters:
         - $ref: '#/components/parameters/Limit'
@@ -433,7 +433,7 @@ paths:
       summary: Attach a file to a request
       description: |
         Requires the Requester role and ownership of the request (otherwise
-        `403 FORBIDDEN`). The request must be in `DRAFT` state; otherwise
+        `403 FORBIDDEN`). The request must be in `DRAFT` state. Otherwise, the response is
         `409 REQUEST_INVALID_STATE`. The state is checked again when the
         attachment is finalized.
 
@@ -443,7 +443,7 @@ paths:
         A mismatch or an unsupported type is `415 UNSUPPORTED_MEDIA_TYPE`.
 
         The default maximum size is 10 MiB and is configurable by deployment up
-        to 100 MiB; a larger file is `413 PAYLOAD_TOO_LARGE`. A zero-byte file is
+        to 100 MiB. A larger file results in `413 PAYLOAD_TOO_LARGE`. A zero-byte file is
         rejected as `400 VALIDATION_ERROR`. File names that are empty, longer than
         255 characters, or that contain `/`, `\`, or control characters are also
         rejected as `400 VALIDATION_ERROR`.
@@ -790,8 +790,8 @@ components:
     Session:
       description: |
         The current application session. The roles are derived server-side from
-        the validated Cognito access token and are for SPA presentation only;
-        server authorization remains authoritative. Roles are ordered
+        the validated Cognito access token and are for SPA presentation only.
+        Server authorization remains authoritative. Roles are ordered
         Requester, Approver, Administrator.
       type: object
       required: [subject, roles]

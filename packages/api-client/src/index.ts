@@ -117,7 +117,7 @@ async function readProblem(response: Response): Promise<Problem | null> {
       return body as Problem;
     }
   } catch {
-    // The body is not JSON; the caller reports the bare status.
+    // The body is not JSON. The caller reports the bare status.
   }
   return null;
 }
