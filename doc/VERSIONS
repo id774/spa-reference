@@ -1,6 +1,11 @@
 spa-reference Repository Version History
 ====================================================
 
+v1.0.1 (Release Date: TBD)
+--------------------------
+- Improve English in documentation, source comments, and API descriptions,
+  and clarify repository maintenance policies.
+
 v1.0 (2026-10-04)
 -----------------
 - Initial release.
