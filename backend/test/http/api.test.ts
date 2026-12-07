@@ -240,7 +240,7 @@ describe('HTTP API', () => {
   });
 
   describe('session', () => {
-    it('returns server-derived roles in the fixed order; no-role users get an empty list', async () => {
+    it('returns server-derived roles in the fixed order and an empty list for users with no roles', async () => {
       h.identity.register('tok-multi', { subject: 'multi', roles: ['Requester', 'Administrator'] });
       const multi = await api().get('/api/session').set(as('tok-multi'));
       expect(multi.body).toEqual({ subject: 'multi', roles: ['Requester', 'Administrator'] });
@@ -279,7 +279,7 @@ describe('HTTP API', () => {
       }
     });
 
-    it('Administrator reads any request but cannot mutate; Approver reads only SUBMITTED', async () => {
+    it('Administrator can read any request but cannot mutate it. Approver can read only SUBMITTED requests', async () => {
       const draft = await createDraft();
       expect((await api().get(`/api/requests/${draft.id}`).set(as('tok-admin'))).status).toBe(200);
       expect((await api().get(`/api/requests/${draft.id}`).set(as('tok-approver'))).status).toBe(

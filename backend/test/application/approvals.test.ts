@@ -3,8 +3,8 @@
 // Description:
 // Pins the approval workflow of ApprovalsService on in-memory persistence: a
 // decision is one transaction that updates the request, writes the approval
-// row, the audit event, and the outbox rows; only one terminal decision is
-// possible; and the Approver role and a SUBMITTED request are required.
+// row, the audit event, and the outbox rows. Only one terminal decision is
+// possible, and the Approver role and a SUBMITTED request are required.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference

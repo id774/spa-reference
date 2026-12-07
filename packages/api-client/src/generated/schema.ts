@@ -18,7 +18,7 @@ export interface paths {
          *     Requires a valid bearer access token and no application role. A caller
          *     with no recognized role receives `200` with an empty `roles` array.
          *
-         *     The roles are for presentation only; server-side authorization on every
+         *     The roles are for presentation only. Server-side authorization on every
          *     operation remains authoritative and never relies on a value sent back
          *     by the browser.
          */
@@ -52,7 +52,7 @@ export interface paths {
         /**
          * Create a request in DRAFT state
          * @description Requires the Requester role and a verified email address on the caller's
-         *     identity; otherwise `403 FORBIDDEN`. The `requesterId` of the created
+         *     identity. Otherwise, the response is `403 FORBIDDEN`. The `requesterId` of the created
          *     request is the caller's subject. If the identity provider's UserInfo
          *     endpoint is unavailable the response is
          *     `503 IDENTITY_PROVIDER_UNAVAILABLE`. The title is trimmed before
@@ -86,7 +86,7 @@ export interface paths {
          * @description Requires the Requester role and ownership of the request (otherwise
          *     `403 FORBIDDEN`). A stale `version` is `409 CONCURRENCY_CONFLICT`, and
          *     this takes precedence over a state error. With a matching version, only a
-         *     request in `DRAFT` state can be updated; otherwise
+         *     request in `DRAFT` state can be updated. Otherwise, the response is
          *     `409 REQUEST_INVALID_STATE`.
          */
         put: operations["updateDraftRequest"];
@@ -216,13 +216,13 @@ export interface paths {
          *
          *     Requester: attachments of an own request, in any request state.
          *     Approver: attachments of a request in `SUBMITTED` state. Administrator:
-         *     attachments of any request. Otherwise `403 FORBIDDEN`; a caller with none
+         *     attachments of any request. Otherwise, the response is `403 FORBIDDEN`. A caller with none
          *     of these roles receives `403` before the existence of the request is
          *     revealed. A request that does not exist is `404 REQUEST_NOT_FOUND`.
          *
          *     Order: `createdAt` ascending, then `id` ascending. Pagination is applied
          *     after the authorization check. The cursor is bound to this endpoint and to
-         *     the `requestId`; using it with another request is a
+         *     the `requestId`. Using it with another request results in
          *     `400 VALIDATION_ERROR`.
          */
         get: operations["listAttachments"];
@@ -230,7 +230,7 @@ export interface paths {
         /**
          * Attach a file to a request
          * @description Requires the Requester role and ownership of the request (otherwise
-         *     `403 FORBIDDEN`). The request must be in `DRAFT` state; otherwise
+         *     `403 FORBIDDEN`). The request must be in `DRAFT` state. Otherwise, the response is
          *     `409 REQUEST_INVALID_STATE`. The state is checked again when the
          *     attachment is finalized.
          *
@@ -240,7 +240,7 @@ export interface paths {
          *     A mismatch or an unsupported type is `415 UNSUPPORTED_MEDIA_TYPE`.
          *
          *     The default maximum size is 10 MiB and is configurable by deployment up
-         *     to 100 MiB; a larger file is `413 PAYLOAD_TOO_LARGE`. A zero-byte file is
+         *     to 100 MiB. A larger file results in `413 PAYLOAD_TOO_LARGE`. A zero-byte file is
          *     rejected as `400 VALIDATION_ERROR`. File names that are empty, longer than
          *     255 characters, or that contain `/`, `\`, or control characters are also
          *     rejected as `400 VALIDATION_ERROR`.
@@ -311,8 +311,8 @@ export interface components {
         SessionRole: "Requester" | "Approver" | "Administrator";
         /**
          * @description The current application session. The roles are derived server-side from
-         *     the validated Cognito access token and are for SPA presentation only;
-         *     server authorization remains authoritative. Roles are ordered
+         *     the validated Cognito access token and are for SPA presentation only.
+         *     Server authorization remains authoritative. Roles are ordered
          *     Requester, Approver, Administrator.
          */
         Session: {

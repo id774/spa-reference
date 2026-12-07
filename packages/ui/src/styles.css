@@ -23,7 +23,7 @@
  */
 
 /* ---------------------------------------------------------------------------
-   Design tokens. Semantic names only; components never use raw colors.
+   Design tokens use semantic names only. Components never use raw colors.
    Inter is used when installed locally and is never downloaded.
    --------------------------------------------------------------------------- */
 :root {

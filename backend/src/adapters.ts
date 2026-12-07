@@ -2,7 +2,7 @@
 //
 // Description:
 // The single place that selects the infrastructure adapters by runtime mode.
-// In local mode it returns the file-system and recorder adapters; in aws mode
+// In local mode it returns the file-system and recorder adapters. In aws mode
 // it creates the AWS SDK clients and returns the Cognito, S3, SES, and SNS
 // adapters.
 //

@@ -76,7 +76,8 @@ export function isOwner(identity: Identity, request: RequestRecord): boolean {
 
 /**
  * Read visibility shared by request detail, attachment list, and download:
- * Requester - own requests; Approver - SUBMITTED requests; Administrator - any.
+ * Requesters can read their own requests, Approvers can read SUBMITTED
+ * requests, and Administrators can read any request.
  */
 export function canViewRequest(identity: Identity, request: RequestRecord): boolean {
   if (identity.roles.includes('Administrator')) return true;

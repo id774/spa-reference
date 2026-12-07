@@ -2,7 +2,7 @@
 #
 # Description:
 # Defines the PostgreSQL 17 database used by npm run demo. The port is bound
-# to 127.0.0.1 only and the credentials are non-production demo values; they
+# to 127.0.0.1 only and the credentials are non-production demo values. They
 # are not secrets and must never be used for a shared or production database.
 #
 # The fixed project name makes the data volume name predictable

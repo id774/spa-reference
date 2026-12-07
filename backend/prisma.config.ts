@@ -6,7 +6,7 @@
 // DB_* variables.
 //
 // A placeholder URL is used when neither is set so that generate and validate
-// work without a database. Application code does not use this file; it
+// work without a database. Application code does not use this file. It
 // receives typed configuration instead.
 //
 // Author: id774 (More info: https://id774.net)
