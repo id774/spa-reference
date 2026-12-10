@@ -20,6 +20,7 @@
 //
 // Test Cases:
 //     - Defaults and overrides
+//     - A single delivery attempt with no retry delays
 //     - Database URL from parts with encoded credentials
 //     - Bootstrap failure on missing or invalid values
 //     - Runtime mode selection and its validation
@@ -28,8 +29,12 @@
 // - Node.js 24 or later
 // - TypeScript 5.9.3
 // - See backend/package.json for workspace dependencies
+// - A PostgreSQL-compatible test database (TEST_DATABASE_URL, default
+//   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-10
+//      Cover a single delivery attempt without retry delays.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -103,6 +108,41 @@ describe('configuration', () => {
     });
     expect(config.attachments.maxBytes).toBe(104857600);
     expect(config.outbox.retryDelaysSeconds).toEqual([10, 20]);
+  });
+
+  const attemptSettings: Array<[string, Record<string, string>, number, number[]]> = [
+    ['a single attempt with no retry delays', { OUTBOX_MAX_ATTEMPTS: '1' }, 1, []],
+    [
+      'a single attempt with an empty retry list',
+      { OUTBOX_MAX_ATTEMPTS: '1', OUTBOX_RETRY_DELAYS_SECONDS: '' },
+      1,
+      [],
+    ],
+    [
+      'two attempts with one retry delay',
+      { OUTBOX_MAX_ATTEMPTS: '2', OUTBOX_RETRY_DELAYS_SECONDS: '30' },
+      2,
+      [30],
+    ],
+    [
+      'five attempts with an empty retry list',
+      { OUTBOX_MAX_ATTEMPTS: '5', OUTBOX_RETRY_DELAYS_SECONDS: '' },
+      5,
+      [30, 120, 600, 1800],
+    ],
+  ];
+  for (const [label, override, maxAttempts, retryDelaysSeconds] of attemptSettings) {
+    it(`accepts ${label}`, () => {
+      const config = aws({ ...valid, ...override });
+      expect(config.outbox.maxAttempts).toBe(maxAttempts);
+      expect(config.outbox.retryDelaysSeconds).toEqual(retryDelaysSeconds);
+    });
+  }
+
+  it('rejects a retry delay when a single attempt is configured', () => {
+    expect(() =>
+      loadConfig({ ...valid, OUTBOX_MAX_ATTEMPTS: '1', OUTBOX_RETRY_DELAYS_SECONDS: '30' }),
+    ).toThrow(ConfigError);
   });
 
   const invalid: Array<[string, Record<string, string>]> = [

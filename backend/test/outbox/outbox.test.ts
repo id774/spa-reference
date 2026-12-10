@@ -23,6 +23,8 @@
 //     - Independent channels and business commit kept on delivery failure
 //     - Retry schedule and permanent failure
 //     - Exclusive concurrent claims
+//     - Claim timing during slow delivery by concurrent workers
+//     - Terminal failure when retries are disabled
 //     - Stale claim recovery and attempt limit
 //     - Graceful stop and email composition
 //
@@ -34,6 +36,8 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-10
+//      Cover claim timing across workers and terminal failure without retries.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -202,6 +206,101 @@ describe('outbox delivery', () => {
         claim.every((c) => c.claimToken === `token-${index + 1}` && c.attemptCount === 1),
       ).toBe(true);
     }
+  });
+
+  it('Claims each delivery immediately before calling its provider', async () => {
+    const submitted = [];
+    for (let i = 0; i < 5; i += 1) submitted.push(await submitOne());
+    const delivered: { channel: string; requestId: string }[] = [];
+    const record = (channel: string, requestId: string) => {
+      delivered.push({ channel, requestId });
+    };
+    const second = new OutboxWorker(
+      db.outbox,
+      {
+        send: async (message) => record('EMAIL', /Request ID: (\S+)/.exec(message.text)?.[1] ?? ''),
+      },
+      { publish: async (message) => record('EVENT', JSON.parse(message.body).requestId) },
+      clock,
+      randomIds,
+      silentLogger,
+      settings,
+    );
+    let firstCalls = 0;
+    let secondProcessed = 0;
+    // Each call of the first worker takes 15 seconds. During its fifth call
+    // (75 seconds after it started), the second worker runs one cycle.
+    const slowCall = async () => {
+      firstCalls += 1;
+      clock.advance(15_000);
+      if (firstCalls === 5) secondProcessed = await second.tick();
+    };
+    const first = new OutboxWorker(
+      db.outbox,
+      {
+        send: async (message) => {
+          await slowCall();
+          record('EMAIL', /Request ID: (\S+)/.exec(message.text)?.[1] ?? '');
+        },
+      },
+      {
+        publish: async (message) => {
+          await slowCall();
+          record('EVENT', JSON.parse(message.body).requestId);
+        },
+      },
+      clock,
+      randomIds,
+      silentLogger,
+      settings,
+    );
+    const firstProcessed = await first.tick();
+    expect(secondProcessed).toBeGreaterThanOrEqual(1);
+    expect(firstProcessed + secondProcessed).toBe(10);
+    expect(delivered).toHaveLength(10);
+    for (const request of submitted) {
+      for (const channel of ['EMAIL', 'EVENT']) {
+        expect(
+          delivered.filter((d) => d.channel === channel && d.requestId === request.id),
+        ).toHaveLength(1);
+      }
+    }
+    const stored = await rows();
+    expect(stored).toHaveLength(10);
+    for (const row of stored) {
+      expect(row).toMatchObject({
+        status: 'DELIVERED',
+        attemptCount: 1,
+        claimToken: null,
+        claimedAt: null,
+        claimExpiresAt: null,
+      });
+    }
+  });
+
+  it('Stops after the first failed attempt when retries are disabled', async () => {
+    await submitOne();
+    const mail = new RecordingMail();
+    mail.failing = true;
+    const worker = new OutboxWorker(
+      db.outbox,
+      mail,
+      new RecordingEvents(),
+      clock,
+      randomIds,
+      silentLogger,
+      { ...settings, maxAttempts: 1, retryDelaysSeconds: [] },
+    );
+    expect(await worker.tick()).toBe(2);
+    const expected = {
+      EMAIL: { status: 'FAILED', attemptCount: 1 },
+      EVENT: { status: 'DELIVERED', attemptCount: 1 },
+    };
+    const byChannel = async () => Object.fromEntries((await rows()).map((r) => [r.channel, r]));
+    expect(await byChannel()).toMatchObject(expected);
+    clock.advance(10_000_000);
+    expect(await worker.tick()).toBe(0);
+    expect(await byChannel()).toMatchObject(expected);
   });
 
   it('recovers a stale claim, re-sends it (at-least-once), and rejects the stale worker result', async () => {

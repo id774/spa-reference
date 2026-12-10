@@ -16,7 +16,7 @@ Nothing is silently corrected.
 | Variable | Required | Default | Purpose | Secret |
 | --- | --- | --- | --- | --- |
 | `APP_MODE` | no | `aws` | Adapter set: `aws` (Cognito, S3, SES, SNS) or `local` (local demo adapters). Any other value fails the start-up. `npm run demo` sets `local`. The CDK stack sets `aws`. | no |
-| `LOCAL_DATA_DIR` | no | `../.local` | Local mode only: directory for attachments and delivery records. | no |
+| `LOCAL_DATA_DIR` | no | `../.local` | Local mode only: directory for attachments and delivery records. The demo launch commands set it to `.local/` in the repository root. An independently started backend can use a different directory. | no |
 | `HOST` | no | `0.0.0.0` (`127.0.0.1` in local mode) | Interface to listen on. | no |
 | `PORT` | no | `3000` | Port to listen on. Integer `1`-`65535`. | no |
 | `LOG_LEVEL` | no | `info` | Log level passed to the logger (`trace`, `debug`, `info`, `warn`, `error`, or `fatal`). | no |
@@ -36,10 +36,10 @@ Nothing is silently corrected.
 | `ATTACHMENT_MAX_BYTES` | no | `10485760` (10 MiB) | Maximum attachment size. Integer `1`-`104857600` (100 MiB). | no |
 | `OUTBOX_POLL_INTERVAL_MS` | no | `5000` | Delay between outbox polling cycles. Integer `>= 1`. | no |
 | `OUTBOX_MAX_ATTEMPTS` | no | `5` | Automatic delivery attempts before a delivery becomes `FAILED`. Integer `1`-`20`. | no |
-| `OUTBOX_RETRY_DELAYS_SECONDS` | no | `30,120,600,1800` | Comma-separated delay after each failed attempt. Positive integers, exactly `OUTBOX_MAX_ATTEMPTS - 1` values. | no |
+| `OUTBOX_RETRY_DELAYS_SECONDS` | no | `30,120,600,1800` (empty when maximum attempts is 1) | Comma-separated delay after each failed attempt. Positive integers, exactly `OUTBOX_MAX_ATTEMPTS - 1` values. When maximum attempts is 1, omit this setting or set it to an empty string. | no |
 | `OUTBOX_CLAIM_LEASE_SECONDS` | no | `60` | Lease of a claimed delivery. Integer `>= 1`, and longer than `OUTBOX_PROVIDER_TIMEOUT_MS`. | no |
 | `OUTBOX_PROVIDER_TIMEOUT_MS` | no | `15000` | Timeout of one SES or SNS call. Integer `1`-`15000`. | no |
-| `OUTBOX_BATCH_SIZE` | no | `10` | Deliveries claimed per cycle. Integer `1`-`100`. | no |
+| `OUTBOX_BATCH_SIZE` | no | `10` | Maximum number of deliveries processed per cycle. The worker claims one row immediately before each delivery. Integer `1`-`100`. | no |
 | `CAPABILITY_REQUESTS_MODE` | no | `local` | Routing of the Requests capability. | no |
 | `CAPABILITY_APPROVALS_MODE` | no | `local` | Routing of the Approvals capability. | no |
 | `CAPABILITY_ATTACHMENTS_MODE` | no | `local` | Routing of the Attachments capability. | no |

@@ -201,6 +201,13 @@ says so plainly if nothing has been recorded yet.
 After `npm run demo:reset`, `npm run demo` starts from a blank environment.
 Reset never touches files tracked by Git.
 
+The demo commands always use the `spa-reference-demo` Compose project and
+store local files under `.local/` in the repository root. They do not use a
+project or storage directory selected by `COMPOSE_PROJECT_NAME` or
+`LOCAL_DATA_DIR` in the calling environment. An independently started backend
+can still use its own `LOCAL_DATA_DIR` setting. Reset does not remove files
+from that directory.
+
 Where the local data lives:
 
 | Data | Location |
@@ -254,7 +261,7 @@ AWS is not a required next step for using the application.
 | **Node version mismatch.** `Node.js 24 is required` with the expected and actual versions. | Switch to Node.js 24 (`nvm use`), run `npm ci` again, then `npm run demo`. |
 | **Docker missing or stopped.** `the docker command was not found`, or `the Docker daemon is not running`. | Install Docker with Compose v2, or start Docker, then run `npm run demo` again. |
 | **Port in use.** The message names the port: 5173 (frontend), 3000 (backend), or 55432 (database). | Stop the process using it. A previous demo is stopped with `Ctrl+C` in its terminal. A leftover database is stopped with `npm run demo:down`. |
-| **PostgreSQL does not become healthy.** The start step fails or times out. | `docker compose ps` and `docker compose logs postgres` show why. If the data is not needed: `npm run demo:reset`, then `npm run demo`. |
+| **PostgreSQL does not become healthy.** The start step fails or times out. | `docker compose --project-name spa-reference-demo ps` and `docker compose --project-name spa-reference-demo logs postgres` show why. If the data is not needed: `npm run demo:reset`, then `npm run demo`. |
 | **Migration failure.** The migration step fails with Prisma output. | The database may hold an incompatible earlier state: `npm run demo:reset`, then `npm run demo`. Migration files are in `backend/prisma/migrations/`. |
 | **Backend never becomes ready.** The wait times out or the backend exits. | Open `http://127.0.0.1:3000/health/ready` (expect `{"status":"ok"}`) and read the backend log in the terminal. Local mode needs no AWS setting. A missing AWS variable in the log means the backend was not started by `npm run demo`. |
 | **Frontend does not load.** | Open `http://127.0.0.1:5173/` (not `localhost`), and read the frontend output in the terminal. Check that port 5173 is not used by another program. |

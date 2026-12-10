@@ -1,9 +1,9 @@
 // backend/src/outbox/outbox-worker.ts: transactional outbox worker
 //
 // Description:
-// Polls for due outbox rows, claims them, and delivers them by email or event
-// publication. Provider calls happen outside any database transaction and are
-// bounded by a timeout.
+// Polls for due outbox rows and claims each row just before delivering it by
+// email or event publication. Provider calls happen outside any database
+// transaction and are bounded by a timeout.
 //
 // Delivery is at-least-once: a provider call that succeeded just before a
 // crash is repeated after the claim lease expires. Retry delays, the attempt
@@ -22,6 +22,8 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-10
+//      Claim each delivery immediately before calling its provider.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -82,19 +84,22 @@ export class OutboxWorker {
     private readonly settings: OutboxSettings,
   ) {}
 
-  /** One poll cycle: recover stale claims, claim due rows, deliver them. */
+  /** One poll cycle: recover stale claims and claim each row just before delivery. */
   async tick(): Promise<number> {
     await this.store.recoverStaleClaims(this.clock.now(), this.settings.maxAttempts);
-    const claimed = await this.store.claim({
-      now: this.clock.now(),
-      limit: this.settings.batchSize,
-      leaseSeconds: this.settings.claimLeaseSeconds,
-      claimToken: this.ids.uuid(),
-    });
-    for (const delivery of claimed) {
+    let processed = 0;
+    while (processed < this.settings.batchSize) {
+      const [delivery] = await this.store.claim({
+        now: this.clock.now(),
+        limit: 1,
+        leaseSeconds: this.settings.claimLeaseSeconds,
+        claimToken: this.ids.uuid(),
+      });
+      if (!delivery) break;
       await this.deliver(delivery);
+      processed += 1;
     }
-    return claimed.length;
+    return processed;
   }
 
   private async deliver(delivery: ClaimedDelivery): Promise<void> {

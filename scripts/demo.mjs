@@ -11,6 +11,9 @@
 // process dies after startup the other one is stopped. The down command keeps
 // the data, and reset removes the database volume and the local attachment and
 // delivery files.
+// The demo always uses the spa-reference-demo Compose project and the .local
+// directory in the repository root, even if COMPOSE_PROJECT_NAME or
+// LOCAL_DATA_DIR is set in the calling environment.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference
@@ -29,6 +32,9 @@
 // - Docker with Compose v2
 //
 // Version History:
+// v1.1 2026-12-10
+//      Fix the demo project and data directory. This changes the behavior of
+//      demo commands that previously inherited either setting from the caller.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -56,6 +62,7 @@ const STOP_GRACE_MS = 5_000;
 const backendEnv = {
   ...process.env,
   APP_MODE: 'local',
+  LOCAL_DATA_DIR: resolve(root, '.local'),
   HOST,
   PORT: String(PORTS.backend),
   DATABASE_URL: `postgresql://postgres:postgres@${HOST}:${PORTS.postgres}/spa_reference`,
@@ -118,7 +125,16 @@ function isPortFree(port) {
 }
 
 function postgresIsRunning() {
-  const ps = dockerSync(['compose', 'ps', '--status', 'running', '-q', 'postgres']);
+  const ps = dockerSync([
+    'compose',
+    '--project-name',
+    'spa-reference-demo',
+    'ps',
+    '--status',
+    'running',
+    '-q',
+    'postgres',
+  ]);
   return ps.status === 0 && ps.stdout.trim() !== '';
 }
 
@@ -161,10 +177,20 @@ function setup() {
   step(
     'Starting local PostgreSQL (waiting until healthy)',
     docker,
-    ['compose', 'up', '-d', '--wait', '--wait-timeout', String(DATABASE_WAIT_SECONDS), 'postgres'],
+    [
+      'compose',
+      '--project-name',
+      'spa-reference-demo',
+      'up',
+      '-d',
+      '--wait',
+      '--wait-timeout',
+      String(DATABASE_WAIT_SECONDS),
+      'postgres',
+    ],
     {
       onFailure:
-        'Diagnose with:\n  docker compose ps\n  docker compose logs postgres\n' +
+        'Diagnose with:\n  docker compose --project-name spa-reference-demo ps\n  docker compose --project-name spa-reference-demo logs postgres\n' +
         'To start from a clean database: npm run demo:reset',
     },
   );
@@ -357,7 +383,12 @@ async function runAll() {
 
 function down() {
   checkDocker();
-  step('Stopping local PostgreSQL (data is kept)', docker, ['compose', 'down']);
+  step('Stopping local PostgreSQL (data is kept)', docker, [
+    'compose',
+    '--project-name',
+    'spa-reference-demo',
+    'down',
+  ]);
   console.log('Stopped. `npm run demo` starts it again with the same data.');
 }
 
@@ -373,6 +404,8 @@ async function reset() {
   }
   step('Removing the local PostgreSQL container and its data volume', docker, [
     'compose',
+    '--project-name',
+    'spa-reference-demo',
     'down',
     '--volumes',
   ]);
