@@ -18,7 +18,7 @@
 // - Node.js 24 or later
 // - TypeScript 5.9.3
 // - See backend/package.json for workspace dependencies
-// - NestJS 11 with the Express platform adapter
+// - NestJS 12 with the Express platform adapter
 //
 // Version History:
 // v1.0 2026-10-03

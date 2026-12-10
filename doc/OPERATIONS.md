@@ -57,10 +57,11 @@ backend task delivers them after the commit.
 
 Behavior:
 
-- Every poll cycle (5 seconds by default) the worker recovers expired claims,
-  claims up to the batch size of due `PENDING` rows, and delivers them.
-  Claiming uses row locking that skips locked rows, so several backend tasks do
-  not take the same row.
+- Every poll cycle (5 seconds by default) the worker recovers expired claims
+  and processes up to the batch size of due `PENDING` rows. It claims one row
+  immediately before each delivery. Claiming uses row locking that skips
+  locked rows, so several backend tasks do not take the same row while its
+  claim is valid.
 - Calls to SES and SNS happen outside any database transaction, with a timeout
   of 15 seconds by default. A failed delivery never rolls back the business
   change.
@@ -150,6 +151,11 @@ the external adapters:
   `.local/deliveries/events.ndjson`.
 - The backend logs a warning at start-up that demo tokens are accepted, and
   listens on `127.0.0.1` by default.
-- `npm run demo:reset` removes the database volume and `.local/`.
+- The demo commands use the `spa-reference-demo` Compose project and the
+  repository's `.local/` directory regardless of the calling environment's
+  `COMPOSE_PROJECT_NAME` and `LOCAL_DATA_DIR` values.
+- `npm run demo:reset` removes the demo database volume and the
+  `.local/attachments/` and `.local/deliveries/` directories. It does not remove
+  the whole `.local/` directory or an independently configured data directory.
 
 No SES, SNS, S3, or Cognito call is made in this mode.

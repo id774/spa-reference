@@ -779,13 +779,13 @@ Before or as part of the normal claim cycle, recover rows whose:
 - status is `PROCESSING`, and
 - `claim_expires_at <= now`.
 
-If `attempt_count < 5`:
+If the attempt count is below the configured maximum (5 by default):
 
 - set status to `PENDING`
 - clear claim fields
 - set `next_attempt_at = now`.
 
-If `attempt_count >= 5`:
+If the attempt count has reached or exceeded the configured maximum:
 
 - set status to `FAILED`
 - clear claim fields
@@ -809,6 +809,11 @@ Claiming a row:
 - sets `claim_expires_at = now + 60 seconds`.
 
 Commit the claim transaction before the external network call.
+
+The worker claims one row immediately before each delivery rather than
+holding claims for later rows while a provider call is in progress. A poll
+cycle processes at most the configured batch size. Each claim uses the current
+time and a new claim token. The cycle stops when no due row can be claimed.
 
 ### 13.5 Provider-call timeout
 
@@ -837,17 +842,20 @@ Sanitize provider errors before persistence.
 `last_error` contains a bounded diagnostic string with no token, credential,
 email body, or provider response body containing private data.
 
-When an attempt fails and `attempt_count < 5`:
+When an attempt fails before reaching the configured maximum:
 
 - set status to `PENDING`
 - clear claim fields
 - set `next_attempt_at` using the policy retry delay.
 
-When attempt 5 fails:
+When an attempt fails at or above the configured maximum:
 
 - set status to `FAILED`
 - clear claim fields
 - automatic retry stops.
+
+With the maximum set to one, the first failed attempt is terminal and the
+retry schedule is empty.
 
 The current sample retries all SES and SNS delivery failures through the same
 bounded policy. It does not implement provider-specific permanent-error

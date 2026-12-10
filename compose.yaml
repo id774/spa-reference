@@ -14,8 +14,8 @@
 # Contact: idnanashi@gmail.com
 #
 # Usage:
-#     docker compose up -d
-#     docker compose down
+#     docker compose --project-name spa-reference-demo up -d
+#     docker compose --project-name spa-reference-demo down
 #     Normally driven by npm run demo.
 #
 # Requirements:

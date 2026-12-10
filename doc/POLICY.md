@@ -1174,14 +1174,14 @@ This repository has started repository-level versioning.
 
 The authoritative repository version history is [`VERSIONS`](VERSIONS).
 
-The initial repository version is `v1.0`, released on `2026-10-03`.
+The initial repository version is `v1.0`, released on `2026-10-04`.
 
 `doc/VERSIONS` is a release-level summary, not a raw commit log. A repository
 version is created only when the maintainer establishes a release boundary. An
 ordinary implementation, documentation, design, policy, or maintenance change
 does not receive a new repository version automatically.
 
-The first entry in `doc/VERSIONS` is `v1.0 (2026-10-03)` and contains only
+The first entry in `doc/VERSIONS` is `v1.0 (2026-10-04)` and contains only
 `Initial release.` Earlier development chronology is not reconstructed into the
 initial release entry.
 

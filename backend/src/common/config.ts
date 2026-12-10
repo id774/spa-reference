@@ -24,6 +24,8 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-10
+//      Allow one delivery attempt without retry delays.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -124,8 +126,11 @@ function buildDatabaseUrl(env: Env): string | undefined {
   return `postgresql://${credentials}@${DB_HOST}:${DB_PORT ?? '5432'}/${DB_NAME}`;
 }
 
-function parseRetryDelays(value: string | undefined): number[] | null {
-  if (value === undefined || value === '') return DEFAULT_RETRY_DELAYS;
+function parseRetryDelays(
+  value: string | undefined,
+  maxAttempts: number | undefined,
+): number[] | null {
+  if (value === undefined || value === '') return maxAttempts === 1 ? [] : DEFAULT_RETRY_DELAYS;
   const parts = value.split(',').map((part) => part.trim());
   if (parts.some((part) => !/^\d+$/.test(part) || Number(part) < 1)) return null;
   return parts.map(Number);
@@ -176,7 +181,7 @@ export function loadConfig(env: Env): AppConfig {
     env['OUTBOX_BATCH_SIZE'],
     'OUTBOX_BATCH_SIZE',
   );
-  const retryDelaysSeconds = parseRetryDelays(env['OUTBOX_RETRY_DELAYS_SECONDS']);
+  const retryDelaysSeconds = parseRetryDelays(env['OUTBOX_RETRY_DELAYS_SECONDS'], maxAttempts);
   if (retryDelaysSeconds === null) {
     problems.push(
       'OUTBOX_RETRY_DELAYS_SECONDS must be a comma separated list of positive integers',

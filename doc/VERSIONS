@@ -1,10 +1,17 @@
 spa-reference Repository Version History
-====================================================
+========================================
 
 v1.0.1 (Release Date: TBD)
 --------------------------
 - Improve English in documentation, source comments, and API descriptions,
   and clarify repository maintenance policies.
+- Claim outbox deliveries immediately before sending them, preventing later
+  rows from losing their claims while waiting for earlier deliveries.
+- Allow outbox delivery to be limited to one attempt without retry delays.
+- Keep demo commands within the fixed Compose project and data directory,
+  independently of the calling environment's project and directory settings.
+- Correct release and dependency documentation and record backend test
+  prerequisites consistently.
 
 v1.0 (2026-10-04)
 -----------------
