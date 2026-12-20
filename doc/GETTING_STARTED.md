@@ -110,9 +110,9 @@ of the PostgreSQL Docker image need network access.
 
 ### 4.1 Run it
 
-Before you start, complete the prerequisite checks in section 2: Node.js 24 must
-be active, and `docker --version`, `docker compose version`, and `docker info`
-must all succeed. Then, from the repository root:
+Before you start, complete the prerequisite checks in section 2: Node.js 24 or
+later must be active, and `docker --version`, `docker compose version`, and
+`docker info` must all succeed. Then, from the repository root:
 
 ```sh
 npm ci
@@ -121,10 +121,10 @@ npm run demo
 
 That is all: no second terminal and no configuration. `npm run demo`:
 
-1. re-checks the prerequisites (Node.js 24, the Docker CLI, Docker Compose v2,
-   access to a running Docker daemon, and free ports `127.0.0.1:5173`,
-   `127.0.0.1:3000`, and `127.0.0.1:55432`) and stops with an explanation if one
-   is missing
+1. re-checks the prerequisites (Node.js 24 or later, the Docker CLI, Docker
+   Compose v2, access to a running Docker daemon, and free ports
+   `127.0.0.1:5173`, `127.0.0.1:3000`, and `127.0.0.1:55432`) and stops with an
+   explanation if one is missing
 2. starts the local PostgreSQL 17 through `compose.yaml` and waits until it is
    healthy
 3. generates the Prisma client and applies the migrations
@@ -258,7 +258,7 @@ AWS is not a required next step for using the application.
 
 | Symptom | What to do |
 | --- | --- |
-| **Node version mismatch.** `Node.js 24 is required` with the expected and actual versions. | Switch to Node.js 24 (`nvm use`), run `npm ci` again, then `npm run demo`. |
+| **Node version too old.** `Node.js 24 or later is required` with the expected and actual versions. | Switch to Node.js 24 (`nvm use`), run `npm ci` again, then `npm run demo`. |
 | **Docker missing or stopped.** `the docker command was not found`, or `the Docker daemon is not running`. | Install Docker with Compose v2, or start Docker, then run `npm run demo` again. |
 | **Port in use.** The message names the port: 5173 (frontend), 3000 (backend), or 55432 (database). | Stop the process using it. A previous demo is stopped with `Ctrl+C` in its terminal. A leftover database is stopped with `npm run demo:down`. |
 | **PostgreSQL does not become healthy.** The start step fails or times out. | `docker compose --project-name spa-reference-demo ps` and `docker compose --project-name spa-reference-demo logs postgres` show why. If the data is not needed: `npm run demo:reset`, then `npm run demo`. |
@@ -597,7 +597,7 @@ more. Longer procedures are in [`OPERATIONS.md`](OPERATIONS.md) and
 
 | Symptom | Likely cause | Check first | Read |
 | --- | --- | --- | --- |
-| `npm run demo` stops with an explanation before starting | A prerequisite is missing: Node.js 24, Docker, Compose v2, or a free port. | The message states which and what to do. | Section 4.7 |
+| `npm run demo` stops with an explanation before starting | A prerequisite is missing: Node.js 24 or later, Docker, Compose v2, or a free port. | The message states which and what to do. | Section 4.7 |
 | The local sign-in screen shows "did not accept the selection" | The backend is not running, or runs in `aws` mode. | The `backend started` log line shows `"mode":"local"`. | [`CONFIGURATION.md`](CONFIGURATION.md), section 1 |
 | `npm test` cannot connect to PostgreSQL | No database at `TEST_DATABASE_URL`. | Is the server running and the URL right? `psql "$TEST_DATABASE_URL" -c 'select 1'` (the default is `postgresql://postgres:postgres@localhost:5432/spa_test`). | [`DEVELOPMENT.md`](DEVELOPMENT.md), section 8 |
 | Backend exits with `Invalid configuration` | A required variable is missing or invalid. | The message lists every problem. Did you export `.env` into the shell? | [`CONFIGURATION.md`](CONFIGURATION.md), section 1 |

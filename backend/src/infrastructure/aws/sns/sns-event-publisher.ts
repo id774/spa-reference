@@ -3,7 +3,8 @@
 // Description:
 // Implements the event-publisher port with Amazon SNS. The message body is the
 // JSON payload and the event type is carried as a message attribute. The
-// caller supplies an abort signal that bounds the provider call.
+// caller supplies an abort signal that bounds the provider call. Provider
+// failures are reported without the provider's message.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference
@@ -18,10 +19,14 @@
 // - An SNS topic (aws mode only)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Report provider failures as infrastructure errors without the provider's
+//      message.
 // v1.0 2026-10-03
 //      Initial release.
 
 import { PublishCommand, type SNSClient } from '@aws-sdk/client-sns';
+import { providerFailure } from '../../../common/errors.js';
 import type { EventMessage, EventPublisher } from '../../../outbox/ports.js';
 
 /**
@@ -35,15 +40,19 @@ export class SnsEventPublisher implements EventPublisher {
   ) {}
 
   async publish(message: EventMessage, options: { signal: AbortSignal }): Promise<void> {
-    await this.client.send(
-      new PublishCommand({
-        TopicArn: this.topicArn,
-        Message: message.body,
-        MessageAttributes: {
-          eventType: { DataType: 'String', StringValue: message.eventType },
-        },
-      }),
-      { abortSignal: options.signal },
-    );
+    try {
+      await this.client.send(
+        new PublishCommand({
+          TopicArn: this.topicArn,
+          Message: message.body,
+          MessageAttributes: {
+            eventType: { DataType: 'String', StringValue: message.eventType },
+          },
+        }),
+        { abortSignal: options.signal },
+      );
+    } catch (error) {
+      throw providerFailure('SNS Publish', error);
+    }
   }
 }

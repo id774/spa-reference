@@ -43,7 +43,7 @@ function databaseUrl(): string {
   const { DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD } = env;
   if (DB_HOST && DB_NAME && DB_USERNAME && DB_PASSWORD !== undefined) {
     const credentials = `${encodeURIComponent(DB_USERNAME)}:${encodeURIComponent(DB_PASSWORD)}`;
-    const url = `postgresql://${credentials}@${DB_HOST}:${DB_PORT ?? '5432'}/${DB_NAME}`;
+    const url = `postgresql://${credentials}@${DB_HOST}:${DB_PORT || '5432'}/${DB_NAME}`;
     // The migration engine requires TLS and verifies the certificate against the system trust store.
     if (sslMode === 'verify-full') return `${url}?sslmode=require&sslaccept=strict`;
     // disable never uses TLS, where the engine would otherwise prefer it.

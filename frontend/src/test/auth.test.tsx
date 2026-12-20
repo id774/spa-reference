@@ -23,7 +23,8 @@
 //     - No tokens in browser storage and open-redirect guard
 //     - Sign-out and 401 handling
 //     - Roles from the session API only and presentation gates
-//     - Token refresh and failure
+//     - Request list description by role
+//     - Token refresh, its failure, and a failed session reload
 //
 // Requirements:
 // - Node.js 24 or later
@@ -32,6 +33,9 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover a failed session reload after a refresh and the list description
+//      by role.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -202,6 +206,16 @@ describe('role-aware presentation', () => {
     await signIn(harness);
     expect(await screen.findByRole('link', { name: 'Approval Queue' })).toBeInTheDocument();
   });
+
+  it.each([
+    [['Requester'], 'Requests you have created.'],
+    [['Administrator'], 'Every request in the system.'],
+    [['Requester', 'Administrator'], 'Every request in the system.'],
+  ] as const)('describes the request list for %j', async (roles, description) => {
+    backend.roles = [...roles];
+    await signIn(harness, '/requests');
+    expect(await screen.findByText(description)).toBeInTheDocument();
+  });
 });
 
 describe('token refresh', () => {
@@ -237,5 +251,23 @@ describe('token refresh', () => {
     expect(await screen.findByRole('heading', { name: 'You are signed out' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     expect(backend.requests).toHaveLength(0);
+  });
+
+  it('keeps the session and the current roles when only the session reload fails', async () => {
+    backend.failSessionAfterRefresh = true;
+    backend.rolesAfterRefresh = ['Requester', 'Approver'];
+    await signIn(harness, '/requests');
+    await screen.findByRole('heading', { name: 'My Requests' });
+    harness.clock.now += 3600 * 1000;
+    await userEvent.click(screen.getByRole('link', { name: 'Create Request' }));
+    await userEvent.type(await screen.findByLabelText('Title'), 'Kept');
+    await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(backend.requests).toHaveLength(1));
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Approval Queue' })).not.toBeInTheDocument();
+    expect(backend.tokenGrants.map((g) => g.get('grant_type'))).toEqual([
+      'authorization_code',
+      'refresh_token',
+    ]);
   });
 });

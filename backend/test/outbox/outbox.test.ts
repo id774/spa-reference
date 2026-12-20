@@ -37,7 +37,8 @@
 //
 // Version History:
 // v1.2 2026-12-20
-//      Cover stopping without claiming further deliveries.
+//      Cover stopping without claiming further deliveries, and the failure
+//      reason of a claim that expires at the attempt limit.
 // v1.1 2026-12-10
 //      Cover claim timing across workers and terminal failure without retries.
 // v1.0 2026-10-03
@@ -347,7 +348,7 @@ describe('outbox delivery', () => {
   it('marks a stale claim FAILED at the attempt limit instead of calling the provider again', async () => {
     await submitOne();
     await db.persistence.client.$executeRawUnsafe(
-      `UPDATE outbox_deliveries SET status = 'PROCESSING'::"OutboxStatus", attempt_count = 5, claim_token = 't', claim_expires_at = now() - interval '1 second' WHERE channel = 'EMAIL'::"OutboxChannel"`,
+      `UPDATE outbox_deliveries SET status = 'PROCESSING'::"OutboxStatus", attempt_count = 5, claim_token = 't', claim_expires_at = now() - interval '1 second', last_error = 'previous attempt failed' WHERE channel = 'EMAIL'::"OutboxChannel"`,
     );
     const { worker, mail } = makeWorker();
     clock.set(new Date(Date.now() + 5_000));
@@ -356,6 +357,7 @@ describe('outbox delivery', () => {
     expect((await rows()).find((r) => r.channel === 'EMAIL')).toMatchObject({
       status: 'FAILED',
       claimToken: null,
+      lastError: 'claim expired at the attempt limit',
     });
   });
 

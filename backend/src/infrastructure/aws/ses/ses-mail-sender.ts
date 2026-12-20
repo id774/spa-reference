@@ -3,7 +3,8 @@
 // Description:
 // Implements the mail port with Amazon SES v2, sending UTF-8 plain-text email
 // from the configured sender. The caller supplies an abort signal that bounds
-// the provider call.
+// the provider call. Provider failures are reported without the provider's
+// message.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference
@@ -18,10 +19,14 @@
 // - A verified SES sender (aws mode only)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Report provider failures as infrastructure errors without the provider's
+//      message.
 // v1.0 2026-10-03
 //      Initial release.
 
 import { SendEmailCommand, type SESv2Client } from '@aws-sdk/client-sesv2';
+import { providerFailure } from '../../../common/errors.js';
 import type { MailMessage, MailSender } from '../../../outbox/ports.js';
 
 /** SES adapter: UTF-8 plain-text email. */
@@ -32,18 +37,22 @@ export class SesMailSender implements MailSender {
   ) {}
 
   async send(message: MailMessage, options: { signal: AbortSignal }): Promise<void> {
-    await this.client.send(
-      new SendEmailCommand({
-        FromEmailAddress: this.sender,
-        Destination: { ToAddresses: [message.to] },
-        Content: {
-          Simple: {
-            Subject: { Data: message.subject, Charset: 'UTF-8' },
-            Body: { Text: { Data: message.text, Charset: 'UTF-8' } },
+    try {
+      await this.client.send(
+        new SendEmailCommand({
+          FromEmailAddress: this.sender,
+          Destination: { ToAddresses: [message.to] },
+          Content: {
+            Simple: {
+              Subject: { Data: message.subject, Charset: 'UTF-8' },
+              Body: { Text: { Data: message.text, Charset: 'UTF-8' } },
+            },
           },
-        },
-      }),
-      { abortSignal: options.signal },
-    );
+        }),
+        { abortSignal: options.signal },
+      );
+    } catch (error) {
+      throw providerFailure('SES SendEmail', error);
+    }
   }
 }

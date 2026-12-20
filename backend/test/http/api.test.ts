@@ -35,6 +35,8 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover a request that declares an empty body.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -199,6 +201,15 @@ describe('HTTP API', () => {
         .send('title=x');
       expect(res.status).toBe(415);
       expect(res.body.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+    });
+
+    it('validates a request that declares an empty body as an empty JSON object', async () => {
+      const res = await api()
+        .post('/api/requests')
+        .set(as('tok-requester'))
+        .set('Content-Length', '0');
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('VALIDATION_ERROR');
     });
 
     it('trims the title and normalizes line endings in the description', async () => {

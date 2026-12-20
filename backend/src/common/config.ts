@@ -26,7 +26,9 @@
 // Version History:
 // v1.2 2026-12-20
 //      Add DB_SSL_MODE to choose plain or verified TLS connections for a URL
-//      built from the DB_* settings.
+//      built from the DB_* settings. Validate LOG_LEVEL, DB_PORT, and the upper
+//      limit of OUTBOX_POLL_INTERVAL_MS, and use the defaults for an empty HOST
+//      or DB_PORT.
 // v1.1 2026-12-10
 //      Allow one delivery attempt without retry delays.
 // v1.0 2026-10-03
@@ -41,6 +43,8 @@ export const APP_MODES = ['local', 'aws'] as const;
 export type AppMode = (typeof APP_MODES)[number];
 
 export const DB_SSL_MODES = ['disable', 'verify-full'] as const;
+// The Pino levels, and silent, which turns logging off.
+export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const;
 
 interface BaseConfig {
   http: { host: string; port: number };
@@ -128,7 +132,7 @@ function buildDatabaseUrl(env: Env): string | undefined {
   const { DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD, DB_SSL_MODE } = env;
   if (!DB_HOST || !DB_NAME || !DB_USERNAME || DB_PASSWORD === undefined) return undefined;
   const credentials = `${encodeURIComponent(DB_USERNAME)}:${encodeURIComponent(DB_PASSWORD)}`;
-  const url = `postgresql://${credentials}@${DB_HOST}:${DB_PORT ?? '5432'}/${DB_NAME}`;
+  const url = `postgresql://${credentials}@${DB_HOST}:${DB_PORT || '5432'}/${DB_NAME}`;
   // verify-full requires TLS and checks the server certificate and host name.
   if (DB_SSL_MODE === 'verify-full') return `${url}?sslmode=verify-full`;
   // disable never uses TLS, whatever the driver defaults or PGSSLMODE say.
@@ -166,8 +170,9 @@ export function loadConfig(env: Env): AppConfig {
     env['ATTACHMENT_MAX_BYTES'],
     'ATTACHMENT_MAX_BYTES',
   );
+  // setTimeout fires at once for a delay above 2^31 - 1 milliseconds.
   const pollIntervalMs = collect(
-    positiveInt('OUTBOX_POLL_INTERVAL_MS', 5000),
+    positiveInt('OUTBOX_POLL_INTERVAL_MS', 5000, 2_147_483_647),
     env['OUTBOX_POLL_INTERVAL_MS'],
     'OUTBOX_POLL_INTERVAL_MS',
   );
@@ -228,6 +233,10 @@ export function loadConfig(env: Env): AppConfig {
   const databaseSource =
     buildDatabaseUrl(env) ?? (mode === 'local' ? LOCAL_DEFAULT_DATABASE_URL : undefined);
   const databaseUrl = collect(required('DATABASE_URL or DB_* settings'), databaseSource, 'db');
+  // DB_PORT is validated where it is used: in a URL built from the DB_* settings.
+  if (!env['DATABASE_URL'] && buildDatabaseUrl(env) !== undefined) {
+    collect(positiveInt('DB_PORT', 5432, 65535), env['DB_PORT'], 'DB_PORT');
+  }
 
   // AWS settings are required in aws mode only, and never fall back to local mode.
   const aws =
@@ -256,16 +265,21 @@ export function loadConfig(env: Env): AppConfig {
     }
   }
 
+  const logLevel = env['LOG_LEVEL'] || 'info';
+  if (!(LOG_LEVELS as readonly string[]).includes(logLevel)) {
+    problems.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`);
+  }
+
   if (problems.length > 0) {
     throw new ConfigError(`Invalid configuration:\n- ${problems.join('\n- ')}`);
   }
 
   const base: BaseConfig = {
     http: {
-      host: env['HOST'] ?? (mode === 'local' ? '127.0.0.1' : '0.0.0.0'),
+      host: env['HOST'] || (mode === 'local' ? '127.0.0.1' : '0.0.0.0'),
       port: port as number,
     },
-    logLevel: env['LOG_LEVEL'] ?? 'info',
+    logLevel,
     database: { url: databaseUrl as string },
     attachments: { maxBytes: maxBytes as number },
     outbox: {

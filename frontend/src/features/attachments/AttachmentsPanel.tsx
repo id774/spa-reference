@@ -21,6 +21,8 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Revoke the download URL after the browser has started the download.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -84,7 +86,8 @@ export function AttachmentsPanel({
       anchor.href = url;
       anchor.download = fileName;
       anchor.click();
-      URL.revokeObjectURL(url);
+      // Revoke the URL only after the browser has started the download.
+      setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (error) {
       setFailure(error);
     }

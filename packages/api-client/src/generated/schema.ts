@@ -523,23 +523,6 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Object storage is unavailable (`OBJECT_STORAGE_UNAVAILABLE`). */
-        ObjectStorageUnavailable: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "title": "Object storage unavailable",
-                 *       "status": 503,
-                 *       "code": "OBJECT_STORAGE_UNAVAILABLE",
-                 *       "traceId": "example-trace-id"
-                 *     }
-                 */
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
         /** @description The uploaded file exceeds the configured maximum size (`PAYLOAD_TOO_LARGE`). */
         PayloadTooLarge: {
             headers: {

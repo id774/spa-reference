@@ -138,6 +138,10 @@ The following are `400 VALIDATION_ERROR`:
 A request body sent with a media type not supported by that operation returns
 `415 UNSUPPORTED_MEDIA_TYPE`.
 
+A request that declares an empty body with `Content-Length: 0` has no media
+type to check. It is validated as an empty JSON object, so its missing
+required fields return `400 VALIDATION_ERROR`.
+
 Attachment size overflow is defined separately and returns
 `413 PAYLOAD_TOO_LARGE`.
 
@@ -176,7 +180,7 @@ The approval record stores the normalized value.
 
 ## 6. Authentication identity contract
 
-## 6.1 AWS-mode OAuth flow
+### 6.1 AWS-mode OAuth flow
 
 When the SPA runtime configuration uses `authMode: "cognito"` and the backend
 runs with `APP_MODE=aws`, the SPA uses OAuth 2.0 Authorization Code with PKCE.
@@ -257,7 +261,8 @@ The validation requires:
 - `iss` exactly equal to the configured user-pool issuer
 - `client_id` exactly equal to the configured SPA app-client ID
 - `token_use` exactly equal to `access`
-- `exp` not expired, with at most 60 seconds of validation clock skew
+- `exp` present and not expired, with at most 60 seconds of validation clock
+  skew
 - scopes containing both `openid` and `email`.
 
 A decode-only implementation is forbidden.
@@ -348,6 +353,10 @@ the SPA to the signed-out state.
 After a successful refresh the SPA re-fetches `GET /api/session` and replaces its
 UI role state with the result, so that a change of Cognito group membership
 that is reflected in the new token is reflected in the SPA presentation.
+
+A `401` response to that request is handled as a refresh failure. When the
+session cannot be loaded for another reason, the SPA keeps the refreshed
+tokens and its current UI role state.
 
 ### 7.2 BFF 401 response
 
@@ -755,7 +764,7 @@ SNS message attribute `eventType` contains the same event type.
 
 ## 13. Outbox lifecycle and recovery
 
-## 13.1 Status model
+### 13.1 Status model
 
 Outbox status is one of:
 
@@ -794,6 +803,7 @@ If the attempt count has reached or exceeded the configured maximum:
 
 - set status to `FAILED`
 - clear claim fields
+- set `last_error` to `claim expired at the attempt limit`
 - do not call the external provider again automatically.
 
 No separate operator action is required for worker restart recovery.
@@ -811,7 +821,8 @@ Claiming a row:
 - increments `attempt_count` by one
 - assigns a new cryptographically random `claim_token`
 - sets `claimed_at = now`
-- sets `claim_expires_at = now + 60 seconds`.
+- sets `claim_expires_at` to now plus the claim lease
+  (`OUTBOX_CLAIM_LEASE_SECONDS`, 60 seconds by default).
 
 Commit the claim transaction before the external network call.
 
@@ -884,7 +895,7 @@ The current design makes no exactly-once guarantee for email.
 
 ## 14. Attachment acceptance and storage
 
-## 14.1 Size
+### 14.1 Size
 
 Default maximum attachment size is 10 MiB (`10485760` bytes).
 
@@ -1027,7 +1038,7 @@ The current API does not support HTTP range requests.
 
 ## 15. AWS resource and secret boundary
 
-## 15.1 Credentials
+### 15.1 Credentials
 
 ECS tasks use IAM task roles.
 

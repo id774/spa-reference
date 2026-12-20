@@ -23,6 +23,9 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Keep the refreshed tokens and the current roles when only the session
+//      reload fails.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -132,18 +135,30 @@ export function AuthProvider({
     [doFetch],
   );
 
-  /** Refreshes the access token, then re-fetches the session so the roles stay current. */
+  /**
+   * Refreshes the access token, then re-fetches the session so the roles stay
+   * current. A failed token refresh or a 401 for the new token ends the session.
+   * When the session cannot be loaded for another reason, the refreshed tokens
+   * and the current roles are kept.
+   */
   const refresh = useCallback(async () => {
     const current = tokens.get();
     if (current?.refreshToken == null) return;
+    let next: Awaited<ReturnType<typeof refreshTokens>>;
     try {
-      const next = await refreshTokens(requireCognito(config), doFetch, current.refreshToken, now);
-      tokens.set(next);
+      next = await refreshTokens(requireCognito(config), doFetch, current.refreshToken, now);
+    } catch {
+      clearSession();
+      return;
+    }
+    tokens.set(next);
+    try {
       const fresh = await fetchSession(next.accessToken);
       if (fresh === null) clearSession();
       else setSession(fresh);
     } catch {
-      clearSession();
+      // The session could not be loaded: keep the refreshed tokens and the
+      // current roles. A later 401 from the BFF still ends the session.
     }
   }, [clearSession, config, doFetch, fetchSession, now, tokens]);
 

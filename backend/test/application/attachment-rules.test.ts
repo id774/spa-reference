@@ -22,6 +22,7 @@
 //     - Unsupported type, signature mismatch, and extension mismatch rejected
 //     - Zero-byte and invalid file names rejected
 //     - Attachment-only Content-Disposition with a safe fallback
+//     - File-name length counted in characters
 //
 // Requirements:
 // - Node.js 24 or later
@@ -32,7 +33,8 @@
 //
 // Version History:
 // v1.1 2026-12-20
-//      Validate uploads from a content probe.
+//      Validate uploads from a content probe, and cover the file-name length in
+//      characters.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -125,6 +127,12 @@ describe('attachment acceptance', () => {
       });
     }
     expect(validateFileName('é.pdf')).toEqual({ ok: true, name: 'é.pdf' });
+  });
+
+  it('counts the 255-character file-name limit in characters', () => {
+    const accepted = `${'😀'.repeat(200)}.pdf`;
+    expect(validateFileName(accepted)).toEqual({ ok: true, name: accepted });
+    expect(validateFileName(`${'😀'.repeat(252)}.pdf`)).toEqual({ ok: false });
   });
 
   it('always builds an attachment Content-Disposition with a safe fallback', () => {
