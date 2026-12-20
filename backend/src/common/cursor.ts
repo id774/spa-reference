@@ -20,6 +20,8 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Reject malformed cursor JSON values without exposing server errors.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -61,14 +63,16 @@ export function encodeCursor(kind: CursorKind, binding: string, last: Keyset): s
 export function decodeCursor(cursor: string, kind: CursorKind, binding: string): Keyset {
   const invalid = () =>
     new AppError('VALIDATION_ERROR', 'The cursor is not valid for this request.');
-  let payload: Partial<CursorPayload>;
+  let parsed: unknown;
   try {
-    payload = JSON.parse(
-      Buffer.from(cursor, 'base64url').toString('utf8'),
-    ) as Partial<CursorPayload>;
+    parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
   } catch {
     throw invalid();
   }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw invalid();
+  }
+  const payload = parsed as Partial<CursorPayload>;
   if (
     payload.v !== 1 ||
     payload.k !== kind ||

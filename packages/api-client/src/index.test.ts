@@ -29,6 +29,8 @@
 // - See packages/api-client/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover authentication snapshot handling and legacy API client options.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -88,5 +90,78 @@ describe('api client', () => {
     });
     await expect(client.listApprovals()).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('supports legacy options without getAuthorizationSnapshot', async () => {
+    const problem = {
+      title: 'Authentication required',
+      status: 401,
+      code: 'AUTHENTICATION_REQUIRED',
+      traceId: 't',
+    };
+    const unauthorizedCalls: number[] = [];
+    const client = createApiClient({
+      getAccessToken: async () => 'legacy-tok',
+      onUnauthorized: () => {
+        unauthorizedCalls.push(1);
+      },
+      fetch: async (_url, init) => {
+        expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer legacy-tok');
+        return respond(401, problem, 'application/problem+json');
+      },
+    });
+    await expect(client.getSession()).rejects.toMatchObject({
+      status: 401,
+      code: 'AUTHENTICATION_REQUIRED',
+    });
+    expect(unauthorizedCalls).toHaveLength(1);
+  });
+
+  it('passes the originating authorization snapshot to onUnauthorized so stale generations are identifiable', async () => {
+    const problem = {
+      title: 'Authentication required',
+      status: 401,
+      code: 'AUTHENTICATION_REQUIRED',
+      traceId: 't',
+    };
+    let currentGeneration = 1;
+    let currentToken = 'tok-gen-1';
+    let releaseFirstRequest: ((response: Response) => void) | undefined;
+    const seenSnapshots: Array<{ accessToken: string | null; generation: number } | undefined> = [];
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          releaseFirstRequest = resolve;
+        }),
+    );
+    const getAccessToken = vi.fn(async () => 'unused-fallback');
+    const client = createApiClient({
+      getAccessToken,
+      getAuthorizationSnapshot: async () => ({
+        accessToken: currentToken,
+        generation: currentGeneration,
+      }),
+      onUnauthorized: (snapshot) => {
+        seenSnapshots.push(snapshot);
+      },
+      fetch: fetchMock,
+    });
+
+    const pending = client.getSession();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-gen-1');
+    expect(getAccessToken).not.toHaveBeenCalled();
+
+    // Advance authentication state before the in-flight request fails with 401.
+    currentGeneration = 2;
+    currentToken = 'tok-gen-2';
+    releaseFirstRequest!(respond(401, problem, 'application/problem+json'));
+
+    await expect(pending).rejects.toMatchObject({
+      status: 401,
+      code: 'AUTHENTICATION_REQUIRED',
+    });
+    expect(seenSnapshots).toEqual([{ accessToken: 'tok-gen-1', generation: 1 }]);
   });
 });

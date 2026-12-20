@@ -362,7 +362,7 @@ tokens and its current UI role state.
 
 When the BFF returns `401 AUTHENTICATION_REQUIRED`:
 
-- clear in-memory access, refresh, and ID token values
+- clear in-memory access and refresh token values
 - discard the UI role state obtained from `GET /api/session`
 - navigate to `/signed-out`
 - do not automatically retry the failed business mutation.
@@ -908,6 +908,9 @@ An empty file is rejected.
 A file larger than the configured limit returns
 `413 PAYLOAD_TOO_LARGE`.
 
+The multipart body has exactly one file part named `file`. Additional form
+fields and file parts are rejected as `400 VALIDATION_ERROR`.
+
 ### 14.2 Accepted media types
 
 The current sample accepts only:
@@ -922,6 +925,9 @@ The multipart file part must declare a supported media type.
 Media-type comparison is case-insensitive on the type/subtype.
 Parameters are ignored except that `text/plain` may specify no charset or
 `charset=utf-8`.
+
+The BFF validates the declared charset from the original multipart part
+header, before the parser can discard media-type parameters.
 
 Unsupported media type returns
 `415 UNSUPPORTED_MEDIA_TYPE`.
@@ -1035,6 +1041,10 @@ A successful download returns:
 CR/LF cannot enter the header because such file names are rejected on upload.
 
 The current API does not support HTTP range requests.
+
+If the client disconnects before the download finishes, the BFF closes the
+object-storage body stream. If the disconnect happens while the body is being
+obtained, the BFF discards that body as soon as it becomes available.
 
 ## 15. AWS resource and secret boundary
 

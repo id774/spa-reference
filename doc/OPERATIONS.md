@@ -108,8 +108,10 @@ applied.
 - An upload is received into a directory that the backend creates for the
   request in its operating-system temporary directory and that only the
   backend's user can access. The file is validated there and streamed to
-  object storage. The directory and the file are deleted when the request
-  ends, whether the upload succeeds or fails.
+  object storage. The backend attempts to delete the directory and the file
+  when processing ends, whether the upload succeeds or fails. If deletion
+  fails, the backend logs the failure without changing the upload result.
+  Temporary data may remain on disk until it is removed by the operator.
 - The bucket blocks all public access. Browsers never receive storage
   credentials or links: uploads and downloads go through the backend, which
   checks permissions first.

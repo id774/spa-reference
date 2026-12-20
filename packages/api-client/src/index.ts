@@ -22,6 +22,9 @@
 // - See packages/api-client/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Associate unauthorized responses with their originating authentication
+//      snapshot while preserving existing client options.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -75,13 +78,20 @@ export class ApiError extends Error {
   }
 }
 
+export interface AuthorizationSnapshot {
+  accessToken: string | null;
+  generation: number;
+}
+
 export interface ApiClientOptions {
   /** Base URL without trailing slash. Defaults to same origin (empty string). */
   baseUrl?: string;
   /** Returns the current access token, refreshing it when needed. */
   getAccessToken: () => Promise<string | null>;
+  /** Returns the access token together with its authentication generation. */
+  getAuthorizationSnapshot?: () => Promise<AuthorizationSnapshot>;
   /** Called after the server answered 401 AUTHENTICATION_REQUIRED. */
-  onUnauthorized?: () => void;
+  onUnauthorized?: (snapshot?: AuthorizationSnapshot) => void;
   fetch?: typeof fetch;
 }
 
@@ -127,14 +137,17 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const doFetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
 
   async function send(path: string, init: RequestInit = {}): Promise<Response> {
-    const token = await options.getAccessToken();
+    const snapshot = options.getAuthorizationSnapshot
+      ? await options.getAuthorizationSnapshot()
+      : undefined;
+    const token = snapshot !== undefined ? snapshot.accessToken : await options.getAccessToken();
     const headers = new Headers(init.headers);
     if (token !== null) headers.set('Authorization', `Bearer ${token}`);
     const response = await doFetch(`${baseUrl}${path}`, { ...init, headers });
     if (!response.ok) {
       const problem = await readProblem(response);
       if (response.status === 401 && problem?.code === 'AUTHENTICATION_REQUIRED') {
-        options.onUnauthorized?.();
+        options.onUnauthorized?.(snapshot);
       }
       throw new ApiError(response.status, problem);
     }

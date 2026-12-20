@@ -11,7 +11,8 @@ v1.0.1 (Release Date: TBD)
 - Stop claiming outbox deliveries as soon as the backend begins to shut down.
 - Connect to Aurora over TLS with certificate verification, which the
   deployed Aurora PostgreSQL 17 cluster requires by default.
-- Stream attachment uploads through a temporary file instead of memory.
+- Stream and validate attachment uploads without buffering their content,
+  and enforce file-part metadata and request limits.
 - Refresh Cognito signing keys for an unknown key ID at most once a minute.
 - Require an expiry claim in Cognito access tokens.
 - Return 400 for extra multipart file parts and JSON requests without a body,
@@ -30,6 +31,10 @@ v1.0.1 (Release Date: TBD)
 - Let the local demo start on Node.js 24 or later, as the manifest allows.
 - Correct release, dependency, and user documentation, remove an unused
   OpenAPI response, and record backend test prerequisites consistently.
+- Prevent stale authentication requests from changing a later browser session.
+- Prevent repeated next-page requests and reject malformed cursor payloads.
+- Finish attachment downloads and temporary-file cleanup without changing
+  the result of a completed upload.
 
 v1.0 (2026-10-04)
 -----------------
