@@ -18,7 +18,8 @@
 //
 // Version History:
 // v1.1 2026-12-20
-//      Describe the request list as every request for an Administrator.
+//      Describe Administrator request visibility correctly and disable the
+//      next-page control while a page loads.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -97,7 +98,7 @@ export function RequestListPage() {
       ) : null}
       {list.items.length > 0 ? <RequestTable caption={heading} rows={list.items} /> : null}
       {list.hasMore ? (
-        <Button className="load-more" onClick={() => void list.loadMore()}>
+        <Button className="load-more" busy={list.loadingMore} onClick={() => void list.loadMore()}>
           Load more
         </Button>
       ) : null}

@@ -18,6 +18,8 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Keep next-page requests single-flight and discard stale page results.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -72,7 +74,7 @@ export interface PageSource<T> {
 }
 
 interface PagedState<T> {
-  token: string;
+  generation: number;
   items: T[];
   nextCursor: string | undefined;
   error: unknown;
@@ -85,18 +87,34 @@ export function usePagedList<T>(
   key: string,
 ) {
   const loadRef = useLatest(loadPage);
-  const [version, setVersion] = useState(0);
-  const token = `${key}#${version}`;
+  const [epoch, setEpoch] = useState(() => ({ key, generation: 1 }));
+  let generation = epoch.generation;
+  if (epoch.key !== key) {
+    generation = epoch.generation + 1;
+    setEpoch({ key, generation });
+  }
   const [stored, setStored] = useState<PagedState<T> | null>(null);
+  const [loadingMoreGeneration, setLoadingMoreGeneration] = useState<number | null>(null);
+  const loadingMoreRef = useRef<number | null>(null);
+  const activeGenerationRef = useRef(generation);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    activeGenerationRef.current = generation;
     let active = true;
     loadRef
       .current(undefined)
       .then((page) => {
-        if (active) {
+        if (active && mountedRef.current && activeGenerationRef.current === generation) {
           setStored({
-            token,
+            generation,
             items: page.items,
             nextCursor: page.nextCursor,
             error: null,
@@ -105,40 +123,70 @@ export function usePagedList<T>(
         }
       })
       .catch((error: unknown) => {
-        if (active) setStored({ token, items: [], nextCursor: undefined, error, failed: true });
+        if (active && mountedRef.current && activeGenerationRef.current === generation) {
+          setStored({ generation, items: [], nextCursor: undefined, error, failed: true });
+        }
       });
     return () => {
       active = false;
     };
-  }, [token, loadRef]);
+  }, [generation, loadRef]);
 
-  const current = stored !== null && stored.token === token ? stored : null;
+  const current = stored !== null && stored.generation === generation ? stored : null;
   const nextCursor = current?.nextCursor;
+  const loadingMore = loadingMoreGeneration === generation;
 
   const loadMore = useCallback(async () => {
-    if (nextCursor === undefined) return;
+    if (nextCursor === undefined || loadingMoreRef.current === generation) return;
+    loadingMoreRef.current = generation;
+    setLoadingMoreGeneration(generation);
     try {
       const page = await loadRef.current(nextCursor);
+      if (!mountedRef.current || activeGenerationRef.current !== generation) return;
       setStored((previous) =>
-        previous === null || previous.token !== token
+        previous === null || previous.generation !== generation
           ? previous
-          : { ...previous, items: [...previous.items, ...page.items], nextCursor: page.nextCursor },
+          : {
+              ...previous,
+              items: [...previous.items, ...page.items],
+              nextCursor: page.nextCursor,
+              error: null,
+              failed: false,
+            },
       );
     } catch (error) {
+      if (!mountedRef.current || activeGenerationRef.current !== generation) return;
       setStored((previous) =>
-        previous === null || previous.token !== token
+        previous === null || previous.generation !== generation
           ? previous
           : { ...previous, error, failed: true },
       );
+    } finally {
+      if (loadingMoreRef.current === generation) {
+        loadingMoreRef.current = null;
+      }
+      if (mountedRef.current) {
+        setLoadingMoreGeneration((activeGeneration) =>
+          activeGeneration === generation ? null : activeGeneration,
+        );
+      }
     }
-  }, [loadRef, nextCursor, token]);
+  }, [generation, loadRef, nextCursor]);
 
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const reload = useCallback(
+    () =>
+      setEpoch((currentEpoch) => ({
+        key: currentEpoch.key,
+        generation: currentEpoch.generation + 1,
+      })),
+    [],
+  );
   const state: 'loading' | 'ready' | 'error' =
     current === null ? 'loading' : current.failed ? 'error' : 'ready';
   return {
     items: current?.items ?? [],
     hasMore: nextCursor !== undefined,
+    loadingMore,
     state,
     error: current?.error ?? null,
     loadMore,

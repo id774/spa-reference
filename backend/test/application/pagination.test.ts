@@ -31,6 +31,8 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover invalid cursor JSON and retain valid cursor behavior.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -100,6 +102,21 @@ describe('cursor pagination', () => {
     ).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
     });
+  });
+
+  it('rejects non-object decoded JSON cursor payloads as validation errors', () => {
+    for (const cursor of [
+      'bnVsbA', // null
+      'W10', // []
+      'MA', // 0
+      Buffer.from('true', 'utf8').toString('base64url'),
+      Buffer.from('"text"', 'utf8').toString('base64url'),
+      Buffer.from('{"v":"1"}', 'utf8').toString('base64url'),
+    ]) {
+      expect(() => decodeCursor(cursor, 'requests', '')).toThrow(
+        expect.objectContaining({ code: 'VALIDATION_ERROR' }),
+      );
+    }
   });
 
   it('audit lists newest events first', async () => {

@@ -22,7 +22,8 @@
 //
 // Version History:
 // v1.1 2026-12-20
-//      Revoke the download URL after the browser has started the download.
+//      Keep a download URL until the browser starts the download, and disable
+//      the next-page control while a page loads.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -134,7 +135,7 @@ export function AttachmentsPanel({
         />
       ) : null}
       {list.hasMore ? (
-        <Button className="load-more" onClick={() => void list.loadMore()}>
+        <Button className="load-more" busy={list.loadingMore} onClick={() => void list.loadMore()}>
           Load more attachments
         </Button>
       ) : null}

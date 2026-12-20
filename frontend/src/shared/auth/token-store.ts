@@ -20,6 +20,8 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Track authentication generations to reject stale asynchronous updates.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -30,6 +32,11 @@ export interface Tokens {
   expiresAt: number;
 }
 
+export interface RefreshEntry {
+  generation: number;
+  promise: Promise<number | null>;
+}
+
 /**
  * Tokens live in this object only, that is, in browser memory. They are never
  * written to localStorage, sessionStorage, IndexedDB, or a cookie, so a page
@@ -37,18 +44,56 @@ export interface Tokens {
  */
 export class TokenStore {
   private tokens: Tokens | null = null;
+  private generation = 0;
   /** The single in-flight refresh, so concurrent requests share one token request. */
-  refreshing: Promise<void> | null = null;
+  refreshing: RefreshEntry | null = null;
+
+  currentGeneration(): number {
+    return this.generation;
+  }
+
+  getRefreshing(): RefreshEntry | null {
+    return this.refreshing;
+  }
+
+  setRefreshing(entry: RefreshEntry): void {
+    this.refreshing = entry;
+  }
+
+  clearRefreshing(promise: Promise<number | null>): void {
+    if (this.refreshing?.promise === promise) {
+      this.refreshing = null;
+    }
+  }
+
+  /** Starts a new authentication generation and detaches any prior refresh. */
+  advance(): number {
+    this.generation += 1;
+    this.refreshing = null;
+    return this.generation;
+  }
 
   get(): Tokens | null {
     return this.tokens;
   }
 
-  set(tokens: Tokens): void {
-    this.tokens = tokens;
+  snapshot(): { accessToken: string | null; generation: number } {
+    return {
+      accessToken: this.tokens?.accessToken ?? null,
+      generation: this.generation,
+    };
   }
 
-  clear(): void {
+  set(tokens: Tokens): number {
+    this.generation += 1;
+    this.tokens = tokens;
+    return this.generation;
+  }
+
+  clear(): number {
+    this.generation += 1;
     this.tokens = null;
+    this.refreshing = null;
+    return this.generation;
   }
 }

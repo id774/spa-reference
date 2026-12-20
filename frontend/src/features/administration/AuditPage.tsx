@@ -17,6 +17,8 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Disable the next-page control while a page loads.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -121,7 +123,7 @@ export function AuditPage() {
         />
       ) : null}
       {list.hasMore ? (
-        <Button className="load-more" onClick={() => void list.loadMore()}>
+        <Button className="load-more" busy={list.loadingMore} onClick={() => void list.loadMore()}>
           Load more
         </Button>
       ) : null}

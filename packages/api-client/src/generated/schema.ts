@@ -244,6 +244,11 @@ export interface paths {
          *     rejected as `400 VALIDATION_ERROR`. File names that are empty, longer than
          *     255 characters, or that contain `/`, `\`, or control characters are also
          *     rejected as `400 VALIDATION_ERROR`.
+         *
+         *     The multipart body contains exactly one file part named `file` and no
+         *     additional fields. Other parts are rejected as `400 VALIDATION_ERROR`.
+         *     A `text/plain` file part may omit charset or declare `charset=utf-8`.
+         *     Any other declared charset is rejected as `415 UNSUPPORTED_MEDIA_TYPE`.
          */
         post: operations["uploadAttachment"];
         delete?: never;

@@ -34,16 +34,17 @@
 //
 // Version History:
 // v1.1 2026-12-20
-//      Cover a failed session reload after a refresh and the list description
-//      by role.
+//      Cover role presentation, refresh and reload failure handling, and stale
+//      authentication responses across session changes.
 // v1.0 2026-10-03
 //      Initial release.
 
-import { screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { AuthProvider, useAuth, type AuthContextValue } from '../shared/auth/AuthProvider.js';
 import { FakeBackend } from './fake-backend.js';
-import { createHarness, renderApp, signIn, type Harness } from './render.js';
+import { config, createHarness, localConfig, renderApp, signIn, type Harness } from './render.js';
 
 let backend: FakeBackend;
 let harness: Harness;
@@ -269,5 +270,599 @@ describe('token refresh', () => {
       'authorization_code',
       'refresh_token',
     ]);
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function renderAuthProbe(
+  harness: Harness,
+  fetchImpl: typeof fetch,
+  appConfig: typeof config | typeof localConfig = config,
+) {
+  let latest!: AuthContextValue;
+  function Probe() {
+    latest = useAuth();
+    return (
+      <div>
+        <span data-testid="status">{latest.status}</span>
+        <span data-testid="roles">{latest.roles.join(',')}</span>
+      </div>
+    );
+  }
+  render(
+    <AuthProvider
+      config={appConfig}
+      browser={harness.browser}
+      fetchImpl={fetchImpl}
+      now={() => harness.clock.now}
+    >
+      <Probe />
+    </AuthProvider>,
+  );
+  return { getAuth: () => latest };
+}
+
+describe('asynchronous authentication races', () => {
+  it('ignores a token refresh that completes after sign-out', async () => {
+    const refreshGate = deferred<Response>();
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === config.cognito.tokenEndpoint && init?.body instanceof URLSearchParams) {
+        if (init.body.get('grant_type') === 'refresh_token') {
+          return refreshGate.promise;
+        }
+      }
+      return backend.fetch(input, init);
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl);
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1', returnPath: '/requests' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-1&state=state-1'));
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-in');
+
+    harness.clock.now += 3600 * 1000;
+    const pendingCall = getAuth()
+      .api.listRequests()
+      .catch(() => undefined);
+    await waitFor(() =>
+      expect(backend.calls.filter((c) => c === 'GET /api/session').length).toBe(1),
+    );
+    act(() => {
+      getAuth().signOut();
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-out');
+
+    refreshGate.resolve(
+      new Response(
+        JSON.stringify({
+          access_token: 'access-late',
+          refresh_token: 'refresh-late',
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    await act(async () => {
+      await pendingCall;
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-out');
+    expect(screen.getByTestId('roles')).toHaveTextContent('');
+  });
+
+  it('ignores a token refresh that completes after another 401 ended the session', async () => {
+    const refreshGate = deferred<Response>();
+    const request401Gate = deferred<Response>();
+    let requestCount = 0;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === config.cognito.tokenEndpoint && init?.body instanceof URLSearchParams) {
+        if (init.body.get('grant_type') === 'refresh_token') {
+          return refreshGate.promise;
+        }
+      }
+      if (url === '/api/requests') {
+        requestCount += 1;
+        if (requestCount === 1) return request401Gate.promise;
+      }
+      return backend.fetch(input, init);
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl);
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1', returnPath: '/requests' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-1&state=state-1'));
+    });
+
+    // Request 1 starts while the token is still fresh.
+    const firstRequest = getAuth()
+      .api.listRequests()
+      .catch(() => undefined);
+    await waitFor(() => expect(requestCount).toBe(1));
+
+    // Clock advances so Request 2 starts a refresh.
+    harness.clock.now += 3600 * 1000;
+    const secondRequest = getAuth()
+      .api.listRequests()
+      .catch(() => undefined);
+
+    // Request 1 comes back 401 before the refresh completes.
+    request401Gate.resolve(
+      new Response(
+        JSON.stringify({
+          title: 'Authentication required',
+          status: 401,
+          code: 'AUTHENTICATION_REQUIRED',
+          traceId: 't-1',
+        }),
+        { status: 401, headers: { 'Content-Type': 'application/problem+json' } },
+      ),
+    );
+    await act(async () => {
+      await firstRequest;
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-out');
+
+    // Now the stale refresh resolves; it must not restore the session.
+    refreshGate.resolve(
+      new Response(
+        JSON.stringify({
+          access_token: 'access-late',
+          refresh_token: 'refresh-late',
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    await act(async () => {
+      await secondRequest;
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-out');
+    expect(screen.getByTestId('roles')).toHaveTextContent('');
+  });
+
+  it('ignores a post-refresh session reload that completes after sign-out', async () => {
+    const reloadGate = deferred<Response>();
+    let sessionCalls = 0;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === '/api/session') {
+        sessionCalls += 1;
+        if (sessionCalls === 2) return reloadGate.promise;
+      }
+      return backend.fetch(input, init);
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl);
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1', returnPath: '/requests' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-1&state=state-1'));
+    });
+
+    harness.clock.now += 3600 * 1000;
+    const pendingCall = getAuth()
+      .api.listRequests()
+      .catch(() => undefined);
+    await waitFor(() => expect(sessionCalls).toBe(2));
+
+    act(() => {
+      getAuth().signOut();
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-out');
+
+    reloadGate.resolve(
+      new Response(JSON.stringify({ subject: 'user-1', roles: ['Requester', 'Approver'] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    await act(async () => {
+      await pendingCall;
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-out');
+    expect(screen.getByTestId('roles')).toHaveTextContent('');
+  });
+
+  it('does not let a stale 401 from an earlier session clear a later sign-in', async () => {
+    const stale401Gate = deferred<Response>();
+    let requestCalls = 0;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === '/api/requests') {
+        requestCalls += 1;
+        if (requestCalls === 1) return stale401Gate.promise;
+      }
+      return backend.fetch(input, init);
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl);
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1', returnPath: '/requests' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-1&state=state-1'));
+    });
+
+    const staleRequest = getAuth()
+      .api.listRequests()
+      .catch(() => undefined);
+    await waitFor(() => expect(requestCalls).toBe(1));
+
+    // Sign out and sign in as a new session before the old request responds 401.
+    act(() => {
+      getAuth().signOut();
+    });
+    backend.roles = ['Approver'];
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-2', state: 'state-2', returnPath: '/approvals' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-2&state=state-2'));
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-in');
+    expect(screen.getByTestId('roles')).toHaveTextContent('Approver');
+
+    stale401Gate.resolve(
+      new Response(
+        JSON.stringify({
+          title: 'Authentication required',
+          status: 401,
+          code: 'AUTHENTICATION_REQUIRED',
+          traceId: 't-stale',
+        }),
+        { status: 401, headers: { 'Content-Type': 'application/problem+json' } },
+      ),
+    );
+    await act(async () => {
+      await staleRequest;
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-in');
+    expect(screen.getByTestId('roles')).toHaveTextContent('Approver');
+  });
+
+  it('commits only the last-started local role selection regardless of response order', async () => {
+    const firstRoleGate = deferred<Response>();
+    const secondRoleGate = deferred<Response>();
+    let sessionCalls = 0;
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === '/api/session') {
+        sessionCalls += 1;
+        return sessionCalls === 1 ? firstRoleGate.promise : secondRoleGate.promise;
+      }
+      return new Response('{}', { status: 200 });
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl, localConfig);
+
+    const selectRequester = getAuth().signInLocal('Requester');
+    const selectAdmin = getAuth().signInLocal('Administrator');
+    await waitFor(() => expect(sessionCalls).toBe(2));
+
+    // Second selection resolves first.
+    secondRoleGate.resolve(
+      new Response(JSON.stringify({ subject: 'demo-admin', roles: ['Administrator'] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    await act(async () => {
+      await selectAdmin;
+    });
+    expect(screen.getByTestId('roles')).toHaveTextContent('Administrator');
+
+    // First selection resolves later and must be ignored.
+    firstRoleGate.resolve(
+      new Response(JSON.stringify({ subject: 'demo-requester', roles: ['Requester'] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    await act(async () => {
+      await selectRequester;
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-in');
+    expect(screen.getByTestId('roles')).toHaveTextContent('Administrator');
+  });
+
+  it('does not let a 401 from an invalidated refresh cancel an in-flight sign-in', async () => {
+    const oldRefreshGate = deferred<Response>();
+    const newSessionGate = deferred<Response>();
+    let refreshCalls = 0;
+    let sessionCalls = 0;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === config.cognito.tokenEndpoint && init?.body instanceof URLSearchParams) {
+        if (init.body.get('grant_type') === 'refresh_token') {
+          refreshCalls += 1;
+          return oldRefreshGate.promise;
+        }
+      }
+      if (url === '/api/session') {
+        sessionCalls += 1;
+        if (sessionCalls === 2) return newSessionGate.promise;
+      }
+      if (url === '/api/requests') {
+        return new Response(
+          JSON.stringify({
+            title: 'Authentication required',
+            status: 401,
+            code: 'AUTHENTICATION_REQUIRED',
+            traceId: 't-old-refresh-401',
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/problem+json' } },
+        );
+      }
+      return backend.fetch(input, init);
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl);
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1', returnPath: '/requests' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-1&state=state-1'));
+    });
+
+    // Start an API call that triggers a token refresh in generation 1.
+    harness.clock.now += 3600 * 1000;
+    const oldApiCall = getAuth()
+      .api.listRequests()
+      .catch(() => undefined);
+    await waitFor(() => expect(refreshCalls).toBe(1));
+
+    // Sign out and begin a new sign-in whose tokens are not committed yet.
+    act(() => {
+      getAuth().signOut();
+    });
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-2', state: 'state-2', returnPath: '/approvals' }),
+    );
+    const newSignIn = getAuth().completeSignIn(new URLSearchParams('code=code-2&state=state-2'));
+    await waitFor(() => expect(sessionCalls).toBe(2));
+
+    // Resolve the invalidated refresh before the new sign-in commits tokens; the old API receives 401.
+    oldRefreshGate.resolve(
+      new Response(
+        JSON.stringify({
+          access_token: 'access-stale',
+          refresh_token: 'refresh-stale',
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    await act(async () => {
+      await oldApiCall;
+    });
+
+    // Complete the new sign-in; it must not have been invalidated by the stale 401.
+    newSessionGate.resolve(
+      new Response(JSON.stringify({ subject: 'user-2', roles: ['Approver'] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    await act(async () => {
+      await newSignIn;
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-in');
+    expect(screen.getByTestId('roles')).toHaveTextContent('Approver');
+  });
+
+  it('keeps an established new session when a 401 arrives after a failed prior refresh', async () => {
+    const oldRefreshGate = deferred<Response>();
+    const oldApi401Gate = deferred<Response>();
+    let refreshCalls = 0;
+    let requestCalls = 0;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === config.cognito.tokenEndpoint && init?.body instanceof URLSearchParams) {
+        if (init.body.get('grant_type') === 'refresh_token') {
+          refreshCalls += 1;
+          return oldRefreshGate.promise;
+        }
+      }
+      if (url === '/api/requests') {
+        requestCalls += 1;
+        if (requestCalls === 1) return oldApi401Gate.promise;
+      }
+      return backend.fetch(input, init);
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl);
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1', returnPath: '/requests' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-1&state=state-1'));
+    });
+
+    harness.clock.now += 3600 * 1000;
+    const oldApiCall = getAuth()
+      .api.listRequests()
+      .catch(() => undefined);
+    await waitFor(() => expect(refreshCalls).toBe(1));
+
+    // Old refresh fails, clearing the old session; old API call proceeds unauthenticated and waits.
+    oldRefreshGate.resolve(new Response('invalid_grant', { status: 400 }));
+    await waitFor(() => expect(requestCalls).toBe(1));
+
+    // User signs in with a new session before the old API 401 arrives.
+    backend.roles = ['Administrator'];
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-2', state: 'state-2', returnPath: '/admin/audit' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-2&state=state-2'));
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-in');
+    expect(screen.getByTestId('roles')).toHaveTextContent('Administrator');
+
+    oldApi401Gate.resolve(
+      new Response(
+        JSON.stringify({
+          title: 'Authentication required',
+          status: 401,
+          code: 'AUTHENTICATION_REQUIRED',
+          traceId: 't-late-401',
+        }),
+        { status: 401, headers: { 'Content-Type': 'application/problem+json' } },
+      ),
+    );
+    await act(async () => {
+      await oldApiCall;
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('signed-in');
+    expect(screen.getByTestId('roles')).toHaveTextContent('Administrator');
+  });
+
+  it('shares one refresh across concurrent API calls in the same generation', async () => {
+    const refreshGate = deferred<Response>();
+    let refreshCalls = 0;
+    const seenAuthHeaders: string[] = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === config.cognito.tokenEndpoint && init?.body instanceof URLSearchParams) {
+        if (init.body.get('grant_type') === 'refresh_token') {
+          refreshCalls += 1;
+          return refreshGate.promise;
+        }
+      }
+      if (url === '/api/session') {
+        const headers = new Headers(init?.headers);
+        if (headers.get('Authorization') === 'Bearer access-shared-2') {
+          return new Response(JSON.stringify({ subject: 'user-1', roles: ['Requester'] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+      if (url === '/api/requests') {
+        const headers = new Headers(init?.headers);
+        seenAuthHeaders.push(headers.get('Authorization') ?? '');
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return backend.fetch(input, init);
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl);
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1', returnPath: '/requests' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-1&state=state-1'));
+    });
+
+    harness.clock.now += 3600 * 1000;
+    const first = getAuth().api.listRequests();
+    const second = getAuth().api.listRequests();
+    await waitFor(() => expect(refreshCalls).toBe(1));
+
+    refreshGate.resolve(
+      new Response(
+        JSON.stringify({
+          access_token: 'access-shared-2',
+          refresh_token: 'refresh-shared-2',
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    await act(async () => {
+      await Promise.all([first, second]);
+    });
+    expect(refreshCalls).toBe(1);
+    expect(seenAuthHeaders).toEqual(['Bearer access-shared-2', 'Bearer access-shared-2']);
+  });
+
+  it('reuses the refreshed token without re-refreshing when another API starts during session reload', async () => {
+    const reloadGate = deferred<Response>();
+    let refreshCalls = 0;
+    let sessionCalls = 0;
+    const seenAuthHeaders: string[] = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === config.cognito.tokenEndpoint && init?.body instanceof URLSearchParams) {
+        if (init.body.get('grant_type') === 'refresh_token') {
+          refreshCalls += 1;
+          return new Response(
+            JSON.stringify({
+              access_token: 'access-reloaded-2',
+              refresh_token: 'refresh-reloaded-2',
+              expires_in: 3600,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+      }
+      if (url === '/api/session') {
+        sessionCalls += 1;
+        if (sessionCalls === 2) return reloadGate.promise;
+      }
+      if (url === '/api/requests') {
+        const headers = new Headers(init?.headers);
+        seenAuthHeaders.push(headers.get('Authorization') ?? '');
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return backend.fetch(input, init);
+    };
+    const { getAuth } = renderAuthProbe(harness, fetchImpl);
+    harness.browser.transactionStorage.setItem(
+      'auth.transaction',
+      JSON.stringify({ verifier: 'verifier-1', state: 'state-1', returnPath: '/requests' }),
+    );
+    await act(async () => {
+      await getAuth().completeSignIn(new URLSearchParams('code=code-1&state=state-1'));
+    });
+
+    harness.clock.now += 3600 * 1000;
+    const first = getAuth().api.listRequests();
+    await waitFor(() => expect(sessionCalls).toBe(2));
+
+    // Another API request starts while the post-refresh session reload is still pending.
+    const duringReload = getAuth().api.listRequests();
+    await act(async () => {
+      await duringReload;
+    });
+    expect(refreshCalls).toBe(1);
+    expect(seenAuthHeaders).toEqual(['Bearer access-reloaded-2']);
+
+    reloadGate.resolve(
+      new Response(JSON.stringify({ subject: 'user-1', roles: ['Requester', 'Approver'] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    await act(async () => {
+      await first;
+    });
+    expect(refreshCalls).toBe(1);
+    expect(seenAuthHeaders).toEqual(['Bearer access-reloaded-2', 'Bearer access-reloaded-2']);
+    expect(screen.getByTestId('roles')).toHaveTextContent('Requester,Approver');
   });
 });

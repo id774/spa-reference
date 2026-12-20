@@ -24,14 +24,15 @@
 //
 // Version History:
 // v1.1 2026-12-20
-//      Keep the refreshed tokens and the current roles when only the session
-//      reload fails.
+//      Keep refreshed tokens and roles after non-401 session reload failures,
+//      and reject stale asynchronous authentication results.
 // v1.0 2026-10-03
 //      Initial release.
 
 import {
   createApiClient,
   type ApiClient,
+  type AuthorizationSnapshot,
   type Session,
   type SessionRole,
 } from '@spa-ref/api-client';
@@ -139,44 +140,93 @@ export function AuthProvider({
    * Refreshes the access token, then re-fetches the session so the roles stay
    * current. A failed token refresh or a 401 for the new token ends the session.
    * When the session cannot be loaded for another reason, the refreshed tokens
-   * and the current roles are kept.
+   * and the current roles are kept. Results from an earlier authentication
+   * generation are ignored.
    */
-  const refresh = useCallback(async () => {
-    const current = tokens.get();
-    if (current?.refreshToken == null) return;
-    let next: Awaited<ReturnType<typeof refreshTokens>>;
-    try {
-      next = await refreshTokens(requireCognito(config), doFetch, current.refreshToken, now);
-    } catch {
-      clearSession();
-      return;
-    }
-    tokens.set(next);
-    try {
-      const fresh = await fetchSession(next.accessToken);
-      if (fresh === null) clearSession();
-      else setSession(fresh);
-    } catch {
-      // The session could not be loaded: keep the refreshed tokens and the
-      // current roles. A later 401 from the BFF still ends the session.
-    }
-  }, [clearSession, config, doFetch, fetchSession, now, tokens]);
+  const refresh = useCallback(
+    async (startGeneration: number): Promise<number | null> => {
+      const current = tokens.get();
+      if (current?.refreshToken == null || tokens.currentGeneration() !== startGeneration) {
+        return null;
+      }
+      let next: Awaited<ReturnType<typeof refreshTokens>>;
+      try {
+        next = await refreshTokens(requireCognito(config), doFetch, current.refreshToken, now);
+      } catch {
+        if (tokens.currentGeneration() === startGeneration) clearSession();
+        return null;
+      }
+      if (tokens.currentGeneration() !== startGeneration) return null;
+      const refreshedGeneration = tokens.set(next);
+      try {
+        const fresh = await fetchSession(next.accessToken);
+        if (tokens.currentGeneration() !== refreshedGeneration) return null;
+        if (fresh === null) {
+          clearSession();
+          return null;
+        }
+        setSession(fresh);
+      } catch {
+        // The session could not be loaded: keep the refreshed tokens and the
+        // current roles. A later 401 from the BFF still ends the session.
+        if (tokens.currentGeneration() !== refreshedGeneration) return null;
+      }
+      return refreshedGeneration;
+    },
+    [clearSession, config, doFetch, fetchSession, now, tokens],
+  );
 
-  const getAccessToken = useCallback(async (): Promise<string | null> => {
+  const getAuthorizationSnapshot = useCallback(async (): Promise<AuthorizationSnapshot> => {
     const current = tokens.get();
-    if (current === null) return null;
+    if (current === null) return tokens.snapshot();
     if (current.expiresAt - now() <= REFRESH_MARGIN_MS && current.refreshToken !== null) {
-      tokens.refreshing ??= refresh().finally(() => {
-        tokens.refreshing = null;
-      });
-      await tokens.refreshing;
+      const startGeneration = tokens.currentGeneration();
+      let entry = tokens.getRefreshing();
+      if (entry === null || entry.generation !== startGeneration) {
+        const promise = refresh(startGeneration).finally(() => {
+          tokens.clearRefreshing(promise);
+        });
+        entry = { generation: startGeneration, promise };
+        tokens.setRefreshing(entry);
+      }
+      const refreshedGeneration = await entry.promise;
+      if (refreshedGeneration === null || tokens.currentGeneration() !== refreshedGeneration) {
+        return { accessToken: null, generation: startGeneration };
+      }
     }
-    return tokens.get()?.accessToken ?? null;
+    return tokens.snapshot();
   }, [now, refresh, tokens]);
 
+  const getAccessToken = useCallback(
+    async (): Promise<string | null> => (await getAuthorizationSnapshot()).accessToken,
+    [getAuthorizationSnapshot],
+  );
+
+  const handleUnauthorized = useCallback(
+    (snapshot?: AuthorizationSnapshot) => {
+      if (snapshot !== undefined) {
+        const current = tokens.snapshot();
+        if (
+          current.generation !== snapshot.generation ||
+          current.accessToken !== snapshot.accessToken
+        ) {
+          return;
+        }
+      }
+      clearSession();
+    },
+    [clearSession, tokens],
+  );
+
   const api = useMemo(
-    () => createApiClient({ getAccessToken, onUnauthorized: clearSession, fetch: doFetch }),
-    [clearSession, doFetch, getAccessToken],
+    () =>
+      createApiClient({
+        getAccessToken,
+        getAuthorizationSnapshot,
+        onUnauthorized: handleUnauthorized,
+        fetch: doFetch,
+      }),
+    [doFetch, getAccessToken, getAuthorizationSnapshot, handleUnauthorized],
   );
 
   const signIn = useCallback(
@@ -209,8 +259,11 @@ export function AuthProvider({
       if (saved === null || search.get('state') !== saved.state) {
         throw new AuthError('The sign-in response did not match the request.');
       }
+      const attempt = tokens.advance();
       const issued = await exchangeCode(cognito, doFetch, { code, verifier: saved.verifier }, now);
+      if (tokens.currentGeneration() !== attempt) return safeReturnPath(saved.returnPath);
       const loaded = await fetchSession(issued.accessToken);
+      if (tokens.currentGeneration() !== attempt) return safeReturnPath(saved.returnPath);
       if (loaded === null) throw new AuthError('The session could not be established.');
       tokens.set(issued);
       setSession(loaded);
@@ -223,8 +276,10 @@ export function AuthProvider({
   const signInLocal = useCallback(
     async (role: SessionRole) => {
       if (config.authMode !== 'local') throw new AuthError('Local sign-in is not enabled.');
+      const attempt = tokens.advance();
       const accessToken = LOCAL_DEMO_TOKENS[role];
       const loaded = await fetchSession(accessToken);
+      if (tokens.currentGeneration() !== attempt) return;
       if (loaded === null) throw new AuthError('The session could not be established.');
       // The roles come from GET /api/session, not from the selected button.
       tokens.set({ accessToken, refreshToken: null, expiresAt: Number.MAX_SAFE_INTEGER });

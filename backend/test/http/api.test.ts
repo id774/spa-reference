@@ -36,7 +36,7 @@
 //
 // Version History:
 // v1.1 2026-12-20
-//      Cover a request that declares an empty body.
+//      Cover malformed cursor responses through the HTTP boundary.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -363,9 +363,14 @@ describe('HTTP API', () => {
         'limit=1&limit=2',
         'cursor=',
         'cursor=garbage',
+        'cursor=bnVsbA',
+        'cursor=W10',
+        'cursor=MA',
       ]) {
         const res = await api().get(`/api/requests?${query}`).set(as('tok-requester'));
         expect(res.status, query).toBe(400);
+        expect(res.body.code, query).toBe('VALIDATION_ERROR');
+        expectContract('GET', '/api/requests', res);
       }
       for (let i = 0; i < 3; i += 1) {
         h.clock.advance(1000);
