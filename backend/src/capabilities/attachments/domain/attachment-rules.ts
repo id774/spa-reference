@@ -2,8 +2,9 @@
 //
 // Description:
 // Defines the accepted media types and the pure validation of an upload: file
-// name normalization, size limits, declared media type, and content signature
-// checks.
+// name normalization, the empty-file check, declared media type, and content
+// signature checks. The content checks use a probe that is built chunk by
+// chunk, so that the file content is never held in memory as a whole.
 //
 // It also builds a Content-Disposition value that is always an attachment. The
 // file name is display metadata only and is never used as a storage path.
@@ -19,6 +20,9 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Validate uploads from a content probe instead of the whole file in
+//      memory.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -37,16 +41,70 @@ const EXTENSIONS: Record<AcceptedMediaType, readonly string[]> = {
   'text/plain': ['.txt'],
 };
 
+/** Number of leading bytes that the content signature checks need. */
+const SIGNATURE_BYTES = 8;
+
+/** What the upload validation needs to know about the file content. */
+export interface ContentProbe {
+  sizeBytes: number;
+  /** The first bytes of the content, at most eight. */
+  head: Buffer;
+  /** Whether the whole content is valid UTF-8 and contains no NUL byte. */
+  utf8Text: boolean;
+}
+
+/**
+ * Builds a ContentProbe from the content chunks pushed in order, so that the
+ * content never has to be held in memory as a whole.
+ */
+export function createContentInspector(): {
+  push(chunk: Buffer): void;
+  finish(): ContentProbe;
+} {
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let sizeBytes = 0;
+  let head = Buffer.alloc(0);
+  let utf8Text = true;
+  return {
+    push(chunk) {
+      sizeBytes += chunk.length;
+      if (head.length < SIGNATURE_BYTES) {
+        head = Buffer.concat([head, chunk.subarray(0, SIGNATURE_BYTES - head.length)]);
+      }
+      if (!utf8Text) return;
+      if (chunk.includes(0)) {
+        utf8Text = false;
+        return;
+      }
+      try {
+        decoder.decode(chunk, { stream: true });
+      } catch {
+        utf8Text = false;
+      }
+    },
+    finish() {
+      if (utf8Text) {
+        try {
+          decoder.decode();
+        } catch {
+          utf8Text = false;
+        }
+      }
+      return { sizeBytes, head, utf8Text };
+    },
+  };
+}
+
 export interface UploadCandidate {
   fileName: string;
   declaredMediaType: string;
-  bytes: Buffer;
+  content: ContentProbe;
 }
 
 export interface ValidUpload {
   fileName: string;
   mediaType: AcceptedMediaType;
-  bytes: Buffer;
+  sizeBytes: number;
 }
 
 export type UploadValidation =
@@ -59,26 +117,16 @@ function startsWith(bytes: Buffer, prefix: Buffer): boolean {
   return bytes.length >= prefix.length && bytes.subarray(0, prefix.length).equals(prefix);
 }
 
-function isValidUtf8Text(bytes: Buffer): boolean {
-  if (bytes.includes(0)) return false;
-  try {
-    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function contentMatches(mediaType: AcceptedMediaType, bytes: Buffer): boolean {
+function contentMatches(mediaType: AcceptedMediaType, content: ContentProbe): boolean {
   switch (mediaType) {
     case 'application/pdf':
-      return startsWith(bytes, Buffer.from('%PDF-', 'latin1'));
+      return startsWith(content.head, Buffer.from('%PDF-', 'latin1'));
     case 'image/png':
-      return startsWith(bytes, PNG_SIGNATURE);
+      return startsWith(content.head, PNG_SIGNATURE);
     case 'image/jpeg':
-      return startsWith(bytes, Buffer.from([0xff, 0xd8, 0xff]));
+      return startsWith(content.head, Buffer.from([0xff, 0xd8, 0xff]));
     case 'text/plain':
-      return isValidUtf8Text(bytes);
+      return content.utf8Text;
   }
 }
 
@@ -117,7 +165,7 @@ export function validateUpload(candidate: UploadCandidate): UploadValidation {
   if (!name.ok) {
     return { ok: false, code: 'VALIDATION_ERROR', detail: 'The file name is not acceptable.' };
   }
-  if (candidate.bytes.length === 0) {
+  if (candidate.content.sizeBytes === 0) {
     return { ok: false, code: 'VALIDATION_ERROR', detail: 'The file is empty.' };
   }
   const mediaType = normalizeMediaType(candidate.declaredMediaType);
@@ -136,14 +184,17 @@ export function validateUpload(candidate: UploadCandidate): UploadValidation {
       detail: 'The file name extension does not match the media type.',
     };
   }
-  if (!contentMatches(mediaType, candidate.bytes)) {
+  if (!contentMatches(mediaType, candidate.content)) {
     return {
       ok: false,
       code: 'UNSUPPORTED_MEDIA_TYPE',
       detail: 'The file content does not match the declared media type.',
     };
   }
-  return { ok: true, upload: { fileName: name.name, mediaType, bytes: candidate.bytes } };
+  return {
+    ok: true,
+    upload: { fileName: name.name, mediaType, sizeBytes: candidate.content.sizeBytes },
+  };
 }
 
 /** Builds a Content-Disposition value that is always `attachment`. */

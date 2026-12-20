@@ -24,6 +24,8 @@
 // - AWS CDK v2
 //
 // Version History:
+// v1.1 2026-12-20
+//      Require verified TLS for the backend and migration database connections.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -202,6 +204,7 @@ export class ReferenceStack extends Stack {
       DB_HOST: database.clusterEndpoint.hostname,
       DB_PORT: String(database.clusterEndpoint.port),
       DB_NAME: 'spa_reference',
+      DB_SSL_MODE: 'verify-full',
     };
     const databaseSecrets = {
       DB_USERNAME: ecs.Secret.fromSecretsManager(databaseSecret, 'username'),

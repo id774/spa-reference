@@ -33,6 +33,8 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover the minimum interval between JWKS refreshes.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -104,11 +106,13 @@ describe('Cognito access token validation', () => {
   let jwks: JWK[];
   let jwksAvailable: boolean;
   let fetchMock: ReturnType<typeof vi.fn>;
+  let nowMs: number;
   let provider: CognitoIdentityProvider;
 
   beforeEach(() => {
     jwks = [primaryJwk];
     jwksAvailable = true;
+    nowMs = Date.now();
     fetchMock = vi.fn(async (url: string) => {
       if (url === settings.jwksUri) {
         if (!jwksAvailable) throw new Error('network down');
@@ -116,7 +120,7 @@ describe('Cognito access token validation', () => {
       }
       return jsonResponse({}, 404);
     });
-    provider = new CognitoIdentityProvider(settings, silentLogger, fetchMock as never);
+    provider = new CognitoIdentityProvider(settings, silentLogger, fetchMock as never, () => nowMs);
   });
 
   it('accepts a valid token and maps groups to roles', async () => {
@@ -174,10 +178,37 @@ describe('Cognito access token validation', () => {
   it('refreshes the JWKS once for an unknown kid and accepts the new key', async () => {
     await provider.authenticate(await token());
     jwks = [primaryJwk, rotatedJwk];
+    nowMs += 60_000;
     const identity = await provider.authenticate(
       await token({ kid: 'key-2', key: rotated.privateKey }),
     );
     expect(identity.subject).toBe('sub-1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not refresh the JWKS again within 60 seconds of a successful refresh', async () => {
+    await provider.authenticate(await token());
+    jwks = [primaryJwk, rotatedJwk];
+    nowMs += 59_999;
+    await expect(
+      provider.authenticate(await token({ kid: 'key-2', key: rotated.privateKey })),
+    ).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    nowMs += 1;
+    const identity = await provider.authenticate(
+      await token({ kid: 'key-2', key: rotated.privateKey }),
+    );
+    expect(identity.subject).toBe('sub-1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes again immediately after a failed refresh', async () => {
+    jwksAvailable = false;
+    await expect(provider.authenticate(await token())).rejects.toMatchObject({
+      code: 'IDENTITY_PROVIDER_UNAVAILABLE',
+    });
+    jwksAvailable = true;
+    await expect(provider.authenticate(await token())).resolves.toBeDefined();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

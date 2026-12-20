@@ -24,6 +24,9 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.2 2026-12-20
+//      Add DB_SSL_MODE to choose plain or verified TLS connections for a URL
+//      built from the DB_* settings.
 // v1.1 2026-12-10
 //      Allow one delivery attempt without retry delays.
 // v1.0 2026-10-03
@@ -36,6 +39,8 @@ export type CapabilityName = (typeof CAPABILITY_NAMES)[number];
 
 export const APP_MODES = ['local', 'aws'] as const;
 export type AppMode = (typeof APP_MODES)[number];
+
+export const DB_SSL_MODES = ['disable', 'verify-full'] as const;
 
 interface BaseConfig {
   http: { host: string; port: number };
@@ -120,10 +125,15 @@ const required = (name: string) =>
 
 function buildDatabaseUrl(env: Env): string | undefined {
   if (env['DATABASE_URL']) return env['DATABASE_URL'];
-  const { DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD } = env;
+  const { DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD, DB_SSL_MODE } = env;
   if (!DB_HOST || !DB_NAME || !DB_USERNAME || DB_PASSWORD === undefined) return undefined;
   const credentials = `${encodeURIComponent(DB_USERNAME)}:${encodeURIComponent(DB_PASSWORD)}`;
-  return `postgresql://${credentials}@${DB_HOST}:${DB_PORT ?? '5432'}/${DB_NAME}`;
+  const url = `postgresql://${credentials}@${DB_HOST}:${DB_PORT ?? '5432'}/${DB_NAME}`;
+  // verify-full requires TLS and checks the server certificate and host name.
+  if (DB_SSL_MODE === 'verify-full') return `${url}?sslmode=verify-full`;
+  // disable never uses TLS, whatever the driver defaults or PGSSLMODE say.
+  if (DB_SSL_MODE === 'disable') return `${url}?sslmode=disable`;
+  return url;
 }
 
 function parseRetryDelays(
@@ -197,6 +207,16 @@ export function loadConfig(env: Env): AppConfig {
     providerTimeoutMs >= claimLeaseSeconds * 1000
   ) {
     problems.push('OUTBOX_CLAIM_LEASE_SECONDS must be longer than OUTBOX_PROVIDER_TIMEOUT_MS');
+  }
+
+  const sslMode = env['DB_SSL_MODE'];
+  if (sslMode !== undefined && sslMode !== '') {
+    if (!(DB_SSL_MODES as readonly string[]).includes(sslMode)) {
+      problems.push(`DB_SSL_MODE must be one of: ${DB_SSL_MODES.join(', ')}`);
+    }
+    if (env['DATABASE_URL'] || buildDatabaseUrl(env) === undefined) {
+      problems.push('DB_SSL_MODE applies only to a database URL built from the DB_* settings');
+    }
   }
 
   const modeValue = env['APP_MODE'] ?? 'aws';

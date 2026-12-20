@@ -16,7 +16,10 @@ behavior in [`OPERATIONS.md`](OPERATIONS.md).
 - To deploy:
   - an AWS account and an authenticated AWS CLI environment (credentials and region)
   - **Docker**, running locally: `cdk deploy` builds the two container images
-    from `backend/Dockerfile` and `frontend/Dockerfile`
+    from `backend/Dockerfile` and `frontend/Dockerfile`. Building the backend
+    image downloads the Amazon RDS certificate bundle from
+    `https://truststore.pki.rds.amazonaws.com/`, so the build needs access to
+    that host.
   - CDK bootstrapping of the target account and region (`npx cdk bootstrap`),
     which the image assets require
   - the public host name for the application (`appDomain`)
@@ -36,7 +39,7 @@ The stack `SpaDevelopmentReference`
 | Ingress | An internet-facing Application Load Balancer. `/api/*` goes to the backend target group (health check `/health/ready`). Every other path goes to the frontend target group (health check `/healthz`). |
 | Frontend | An ECS Fargate service (two tasks) running the nginx image on port 8080. |
 | Backend | An ECS Fargate service (two tasks) running the NestJS image on port 3000. |
-| Database | An Aurora PostgreSQL-compatible cluster (Serverless v2, 0.5 to 4 ACU) in the isolated subnets, encrypted, with deletion protection. Its generated credentials are stored in a Secrets Manager secret. |
+| Database | An Aurora PostgreSQL-compatible cluster (Serverless v2, 0.5 to 4 ACU) in the isolated subnets, encrypted, with deletion protection. Its generated credentials are stored in a Secrets Manager secret. The backend and the migration task connect over TLS and verify the server certificate against the Amazon RDS certificate authorities installed in the backend image (`DB_SSL_MODE=verify-full`). |
 | Files | An S3 bucket for attachments with all public access blocked, S3-managed encryption, and TLS-only access. |
 | Identity | A Cognito user pool (self sign-up disabled), the groups `Requester`, `Approver`, and `Administrator`, a hosted UI domain, and a public app client (no secret) using the authorization code flow with the `openid` and `email` scopes. |
 | Messaging | An SNS topic that accepts TLS-only publishes. |

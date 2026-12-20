@@ -19,12 +19,16 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Write object content from a stream and remove a partly written object.
 // v1.0 2026-10-03
 //      Initial release.
 
-import { createReadStream } from 'node:fs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, rm, stat } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
+import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { AppError } from '../../common/errors.js';
 import type { ObjectStorage } from '../../capabilities/shared/ports.js';
 
@@ -41,10 +45,21 @@ export class LocalObjectStorage implements ObjectStorage {
     this.root = resolve(dataDir, 'attachments');
   }
 
-  async put(key: string, body: Buffer, _contentType: string): Promise<void> {
+  async put(
+    key: string,
+    body: Readable,
+    _contentLength: number,
+    _contentType: string,
+  ): Promise<void> {
     const path = this.pathFor(key);
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, body);
+    try {
+      await pipeline(body, createWriteStream(path));
+    } catch (error) {
+      // A partly written object must not remain.
+      await rm(path, { force: true });
+      throw error;
+    }
   }
 
   async get(key: string) {

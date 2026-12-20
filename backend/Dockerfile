@@ -6,6 +6,11 @@
 # the production dependencies of the backend workspace and runs as the
 # non-root node user.
 #
+# The runtime stage installs the Amazon RDS certificate authorities, as a
+# bundle that Node.js reads through NODE_EXTRA_CA_CERTS and in the system trust
+# store that the Prisma migration engine reads, so that database connections
+# can verify the Aurora server certificate.
+#
 # The build context is the repository root. Normal startup never runs
 # migrations. They use the separate migrate:deploy command. The container
 # listens on port 3000.
@@ -21,8 +26,11 @@
 # Requirements:
 # - Docker
 # - Build context: the repository root
+# - Network access to truststore.pki.rds.amazonaws.com during the build
 #
 # Version History:
+# v1.1 2026-12-20
+#      Install the Amazon RDS certificate authorities for verified database TLS.
 # v1.0 2026-10-03
 #      Initial release.
 
@@ -41,6 +49,20 @@ RUN npm run build -w @spa-ref/backend
 
 FROM node:24-slim AS runtime
 ENV NODE_ENV=production
+# Amazon RDS certificate authorities for verified TLS to Aurora. Node.js reads
+# the bundle through NODE_EXTRA_CA_CERTS, and the Prisma migration engine reads
+# the individual certificates from the system trust store.
+ADD https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+  /usr/local/share/aws-rds/global-bundle.pem
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates \
+  && rm -rf /var/lib/apt/lists/* \
+  && chmod 0644 /usr/local/share/aws-rds/global-bundle.pem \
+  && csplit -s -z -f /usr/local/share/ca-certificates/aws-rds- -b '%03d.crt' \
+    /usr/local/share/aws-rds/global-bundle.pem \
+    '/-----BEGIN CERTIFICATE-----/' '{*}' \
+  && update-ca-certificates
+ENV NODE_EXTRA_CA_CERTS=/usr/local/share/aws-rds/global-bundle.pem
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/

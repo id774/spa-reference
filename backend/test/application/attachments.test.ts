@@ -33,18 +33,23 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Supply upload content as a stream.
 // v1.0 2026-10-03
 //      Initial release.
 
+import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { createCore } from '../support/core.js';
 import { administrator, approver, otherRequester, requester } from '../support/fakes.js';
 import { InMemoryPersistence } from '../support/in-memory-persistence.js';
 
+const pdfBytes = Buffer.from('%PDF-1.4 x');
 const pdf = {
   fileName: 'doc.pdf',
   mediaType: 'application/pdf' as const,
-  bytes: Buffer.from('%PDF-1.4 x'),
+  sizeBytes: pdfBytes.length,
+  open: () => Readable.from([pdfBytes]),
 };
 
 async function draft(core: ReturnType<typeof createCore>) {
@@ -60,6 +65,7 @@ describe('attachments service', () => {
     expect(attachment.objectKey).toBe(`attachments/${request.id}/${attachment.id}`);
     expect(attachment.objectKey).not.toContain('doc.pdf');
     expect(core.storage.objects.get(attachment.objectKey)?.contentType).toBe('application/pdf');
+    expect(core.storage.objects.get(attachment.objectKey)?.body.equals(pdfBytes)).toBe(true);
     expect(persistence.snapshot.requests.get(request.id)).toMatchObject({ version: 1 });
     expect(persistence.snapshot.audit.at(-1)).toMatchObject({
       eventType: 'ATTACHMENT_ADDED',

@@ -17,6 +17,8 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Accept object content as a stream.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -56,10 +58,19 @@ export class FakeObjectStorage implements ObjectStorage {
   /** Runs while a put is in flight, to model a slow transfer. */
   beforePut: (() => Promise<void>) | undefined;
 
-  async put(key: string, body: Buffer, contentType: string): Promise<void> {
+  async put(
+    key: string,
+    body: Readable,
+    contentLength: number,
+    contentType: string,
+  ): Promise<void> {
     if (this.beforePut) await this.beforePut();
     if (this.failPut) throw new Error('S3 down');
-    this.objects.set(key, { body, contentType });
+    const chunks: Buffer[] = [];
+    for await (const chunk of body) chunks.push(Buffer.from(chunk as Buffer));
+    const buffer = Buffer.concat(chunks);
+    if (buffer.length !== contentLength) throw new Error('content length mismatch');
+    this.objects.set(key, { body: buffer, contentType });
   }
   async get(key: string) {
     if (this.failGet) throw new Error('S3 down');

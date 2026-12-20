@@ -33,9 +33,12 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Supply upload content as a stream.
 // v1.0 2026-10-03
 //      Initial release.
 
+import { Readable } from 'node:stream';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { ApprovalsService } from '../../src/capabilities/approvals/application/approvals.service.js';
 import { AttachmentsService } from '../../src/capabilities/attachments/application/attachments.service.js';
@@ -148,10 +151,12 @@ describe('PostgreSQL persistence', () => {
       storage.beforePut = undefined;
       await requests.submit(requester, created.id, 1);
     };
+    const bytes = Buffer.from('%PDF-1 x');
     const upload = {
       fileName: 'a.pdf',
       mediaType: 'application/pdf' as const,
-      bytes: Buffer.from('%PDF-1 x'),
+      sizeBytes: bytes.length,
+      open: () => Readable.from([bytes]),
     };
     await expect(attachments.upload(requester, created.id, upload)).rejects.toMatchObject({
       code: 'REQUEST_INVALID_STATE',
@@ -169,10 +174,12 @@ describe('PostgreSQL persistence', () => {
   it('attachment upload does not change the request version or updatedAt', async () => {
     const created = await requests.create(requester, draft, 'r@example.com');
     clock.advance(5000);
+    const bytes = Buffer.from('%PDF-1 x');
     const upload = {
       fileName: 'a.pdf',
       mediaType: 'application/pdf' as const,
-      bytes: Buffer.from('%PDF-1 x'),
+      sizeBytes: bytes.length,
+      open: () => Readable.from([bytes]),
     };
     await attachments.upload(requester, created.id, upload);
     const row = await db.persistence.client.request.findUniqueOrThrow({

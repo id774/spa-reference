@@ -31,12 +31,15 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Validate uploads from a content probe.
 // v1.0 2026-10-03
 //      Initial release.
 
 import { describe, expect, it } from 'vitest';
 import {
   contentDisposition,
+  createContentInspector,
   validateFileName,
   validateUpload,
 } from '../../src/capabilities/attachments/domain/attachment-rules.js';
@@ -50,7 +53,9 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]);
 const TEXT = Buffer.from('こんにちは', 'utf8');
 
 function check(fileName: string, declaredMediaType: string, bytes: Buffer) {
-  return validateUpload({ fileName, declaredMediaType, bytes });
+  const inspector = createContentInspector();
+  inspector.push(bytes);
+  return validateUpload({ fileName, declaredMediaType, content: inspector.finish() });
 }
 
 describe('attachment acceptance', () => {
@@ -129,5 +134,24 @@ describe('attachment acceptance', () => {
     );
     expect(header.startsWith('attachment;')).toBe(true);
     expect(header).not.toMatch(/[\r\n]/);
+  });
+
+  it('inspects content pushed in several chunks', () => {
+    const split = createContentInspector();
+    split.push(TEXT.subarray(0, 4));
+    split.push(TEXT.subarray(4));
+    const probe = split.finish();
+    expect(probe.utf8Text).toBe(true);
+    expect(probe.sizeBytes).toBe(TEXT.length);
+    expect(probe.head.equals(TEXT.subarray(0, 8))).toBe(true);
+
+    const truncated = createContentInspector();
+    truncated.push(Buffer.from([0xe3, 0x81]));
+    expect(truncated.finish().utf8Text).toBe(false);
+
+    const withNul = createContentInspector();
+    withNul.push(Buffer.from('abc'));
+    withNul.push(Buffer.from([0x00]));
+    expect(withNul.finish().utf8Text).toBe(false);
   });
 });

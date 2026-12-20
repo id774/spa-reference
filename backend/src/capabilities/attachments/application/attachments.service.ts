@@ -21,9 +21,13 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Validate the list cursor before loading the request, and store uploads
+//      from a stream.
 // v1.0 2026-10-03
 //      Initial release.
 
+import type { Readable } from 'node:stream';
 import { AppError } from '../../../common/errors.js';
 import {
   buildPage,
@@ -38,6 +42,11 @@ import { hasRole, type Identity } from '../../shared/identity.js';
 import type { AttachmentRecord, ObjectStorage, Persistence } from '../../shared/ports.js';
 import { recordAudit } from '../../shared/recording.js';
 import type { ValidUpload } from '../domain/attachment-rules.js';
+
+/** A validated upload whose content stream is opened only for the transfer. */
+export interface UploadContent extends ValidUpload {
+  open(): Readable;
+}
 
 export class AttachmentsService {
   constructor(
@@ -54,10 +63,10 @@ export class AttachmentsService {
     requestId: string,
     input: ListInput,
   ): Promise<PageResult<AttachmentRecord>> {
+    const after = input.cursor ? decodeCursor(input.cursor, 'attachments', requestId) : undefined;
     const request = await this.persistence.repositories.requests.findById(requestId);
     if (request === null) throw new AppError('REQUEST_NOT_FOUND');
     if (!canViewRequest(identity, request)) throw new AppError('FORBIDDEN');
-    const after = input.cursor ? decodeCursor(input.cursor, 'attachments', requestId) : undefined;
     const rows = await this.persistence.repositories.attachments.listByRequest({
       requestId,
       ...(after ? { after } : {}),
@@ -79,7 +88,7 @@ export class AttachmentsService {
   async upload(
     identity: Identity,
     requestId: string,
-    upload: ValidUpload,
+    upload: UploadContent,
   ): Promise<AttachmentRecord> {
     if (!hasRole(identity, 'Requester')) throw new AppError('FORBIDDEN');
     const request = await this.persistence.repositories.requests.findById(requestId);
@@ -89,9 +98,11 @@ export class AttachmentsService {
 
     const attachmentId = this.ids.uuid();
     const objectKey = `attachments/${requestId}/${attachmentId}`;
+    const body = upload.open();
     try {
-      await this.storage.put(objectKey, upload.bytes, upload.mediaType);
+      await this.storage.put(objectKey, body, upload.sizeBytes, upload.mediaType);
     } catch (error) {
+      body.destroy();
       if (error instanceof AppError) throw error;
       this.logger.error('object storage write failed', { error: describeError(error) });
       throw new AppError('OBJECT_STORAGE_UNAVAILABLE', undefined, { cause: error });
@@ -104,7 +115,7 @@ export class AttachmentsService {
       objectKey,
       fileName: upload.fileName,
       mediaType: upload.mediaType,
-      sizeBytes: upload.bytes.length,
+      sizeBytes: upload.sizeBytes,
       uploadedBy: identity.subject,
       createdAt: now,
     };
