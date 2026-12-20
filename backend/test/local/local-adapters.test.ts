@@ -31,12 +31,15 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover stream writes and partial-write cleanup.
 // v1.0 2026-10-03
 //      Initial release.
 
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEMO_IDENTITIES,
@@ -142,7 +145,7 @@ describe('local file-based adapters', () => {
   describe('LocalObjectStorage', () => {
     it('puts, gets, and deletes an object, creating directories as needed', async () => {
       const storage = new LocalObjectStorage(dir);
-      await storage.put(key, Buffer.from('hello'), 'text/plain');
+      await storage.put(key, Readable.from([Buffer.from('hello')]), 5, 'text/plain');
       const object = await storage.get(key);
       expect(object.contentLength).toBe(5);
       expect((await readAll(object.body)).toString()).toBe('hello');
@@ -152,7 +155,12 @@ describe('local file-based adapters', () => {
     });
 
     it('stores under <dataDir>/attachments', async () => {
-      await new LocalObjectStorage(dir).put(key, Buffer.from('x'), 'text/plain');
+      await new LocalObjectStorage(dir).put(
+        key,
+        Readable.from([Buffer.from('x')]),
+        1,
+        'text/plain',
+      );
       const path = join(
         dir,
         'attachments',
@@ -160,6 +168,24 @@ describe('local file-based adapters', () => {
         '00000000-0000-4000-8000-000000000002',
       );
       expect((await stat(path)).isFile()).toBe(true);
+    });
+
+    it('removes a partly written object when the content stream fails', async () => {
+      const storage = new LocalObjectStorage(dir);
+      const failing = Readable.from(
+        (async function* () {
+          yield Buffer.from('part');
+          throw new Error('stream failed');
+        })(),
+      );
+      await expect(storage.put(key, failing, 10, 'text/plain')).rejects.toThrow('stream failed');
+      const path = join(
+        dir,
+        'attachments',
+        '00000000-0000-4000-8000-000000000001',
+        '00000000-0000-4000-8000-000000000002',
+      );
+      await expect(stat(path)).rejects.toThrow();
     });
 
     it('refuses unsafe keys and path traversal', async () => {
@@ -181,7 +207,7 @@ describe('local file-based adapters', () => {
       ];
       for (const candidate of bad) {
         await expect(
-          storage.put(candidate, Buffer.from('x'), 'text/plain'),
+          storage.put(candidate, Readable.from([Buffer.from('x')]), 1, 'text/plain'),
           candidate,
         ).rejects.toThrow('invalid object key');
         await expect(storage.get(candidate), candidate).rejects.toThrow();

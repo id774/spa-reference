@@ -268,6 +268,11 @@ JWKS once and retry key lookup.
 If the refresh succeeds but the key still does not exist, authentication fails
 with `401 AUTHENTICATION_REQUIRED`.
 
+After a successful JWKS refresh, a token whose `kid` is not cached does not
+trigger another refresh for 60 seconds. During that interval such a token fails
+with `401 AUTHENTICATION_REQUIRED`. A failed refresh does not start the
+interval.
+
 If validation cannot proceed because no usable cached key exists and Cognito
 JWKS retrieval is unavailable, return
 `503 IDENTITY_PROVIDER_UNAVAILABLE`.
@@ -815,6 +820,9 @@ holding claims for later rows while a provider call is in progress. A poll
 cycle processes at most the configured batch size. Each claim uses the current
 time and a new claim token. The cycle stops when no due row can be claimed.
 
+When the worker is asked to stop, it claims no further row, finishes the
+delivery in progress, and then stops.
+
 ### 13.5 Provider-call timeout
 
 SES and SNS delivery calls use an application-level timeout no longer than
@@ -1045,6 +1053,10 @@ The AWS deployment uses:
 
 Backend-to-database connections use TLS in the AWS deployment.
 
+The backend and the migration task verify the database server certificate and
+host name against the Amazon RDS certificate authorities. A connection whose
+certificate cannot be verified fails.
+
 ### 15.4 S3
 
 The attachment bucket:
@@ -1248,6 +1260,7 @@ Cover:
 - wrong client ID
 - wrong token_use
 - unknown kid after JWKS refresh
+- unknown kid within 60 seconds of a successful JWKS refresh
 - JWKS unavailable with no usable key
 - group-to-role mapping
 - multi-role union
@@ -1285,7 +1298,8 @@ Cover:
 - retry schedule
 - fifth failure becomes FAILED
 - success becomes DELIVERED
-- business state remains committed when delivery fails.
+- business state remains committed when delivery fails
+- no further claim after the worker is asked to stop.
 
 ### 21.6 Attachment validation
 

@@ -36,6 +36,8 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.2 2026-12-20
+//      Cover stopping without claiming further deliveries.
 // v1.1 2026-12-10
 //      Cover claim timing across workers and terminal failure without retries.
 // v1.0 2026-10-03
@@ -363,6 +365,50 @@ describe('outbox delivery', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     await worker.stop();
     await worker.stop();
+  });
+
+  it('claims no further delivery once stop is requested', async () => {
+    await submitOne();
+    await submitOne();
+    let calls = 0;
+    let firstStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      firstStarted = resolve;
+    });
+    let releaseFirst!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const hold = async () => {
+      calls += 1;
+      if (calls === 1) {
+        firstStarted();
+        await gate;
+      }
+    };
+    const worker = new OutboxWorker(
+      db.outbox,
+      { send: hold },
+      { publish: hold },
+      clock,
+      randomIds,
+      silentLogger,
+      settings,
+    );
+    worker.start();
+    await started;
+    const stopping = worker.stop();
+    releaseFirst();
+    await stopping;
+
+    expect(calls).toBe(1);
+    const stored = await rows();
+    expect(stored.filter((r) => r.status === 'DELIVERED')).toHaveLength(1);
+    const remaining = stored.filter((r) => r.status === 'PENDING');
+    expect(remaining).toHaveLength(3);
+    for (const row of remaining) {
+      expect(row).toMatchObject({ attemptCount: 0, claimToken: null });
+    }
   });
 
   it('composes the fixed subjects without leaking other fields', () => {

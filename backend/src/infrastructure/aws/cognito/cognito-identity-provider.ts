@@ -8,7 +8,8 @@
 //
 // Cognito and HTTP types stop in this adapter. Provider failures become
 // IDENTITY_PROVIDER_UNAVAILABLE and token problems become
-// AUTHENTICATION_REQUIRED. Tokens are never logged.
+// AUTHENTICATION_REQUIRED. Tokens are never logged. After a successful JWKS
+// refresh, an unknown key ID cannot refresh it again for 60 seconds.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference
@@ -23,6 +24,8 @@
 // - An Amazon Cognito user pool (aws mode only)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Refresh the JWKS for an unknown key ID at most once every 60 seconds.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -54,6 +57,8 @@ const GROUP_ROLES: Record<string, Role> = {
 
 const CLOCK_SKEW_SECONDS = 60;
 const HTTP_TIMEOUT_MS = 5000;
+/** Minimum interval after a successful JWKS refresh before an unknown kid can refresh again. */
+const JWKS_REFRESH_INTERVAL_MS = 60_000;
 
 /**
  * Cognito adapter: access-token validation against the user-pool JWKS and
@@ -63,11 +68,13 @@ const HTTP_TIMEOUT_MS = 5000;
 export class CognitoIdentityProvider implements IdentityProvider {
   private keys = new Map<string, KeyObject>();
   private refreshing: Promise<void> | undefined;
+  private lastRefreshAt: number | undefined;
 
   constructor(
     private readonly settings: CognitoSettings,
     private readonly logger: AppLogger,
     private readonly fetchImpl: FetchLike = (input, init) => fetch(input, init),
+    private readonly now: () => number = () => Date.now(),
   ) {}
 
   async authenticate(token: string): Promise<Identity> {
@@ -153,6 +160,13 @@ export class CognitoIdentityProvider implements IdentityProvider {
   private async signingKey(kid: string): Promise<KeyObject | undefined> {
     const cached = this.keys.get(kid);
     if (cached !== undefined) return cached;
+    // A recent successful refresh already reflects the user pool's keys.
+    if (
+      this.lastRefreshAt !== undefined &&
+      this.now() - this.lastRefreshAt < JWKS_REFRESH_INTERVAL_MS
+    ) {
+      return undefined;
+    }
     try {
       await this.refreshKeys();
     } catch (error) {
@@ -182,5 +196,6 @@ export class CognitoIdentityProvider implements IdentityProvider {
       }
     }
     this.keys = next;
+    this.lastRefreshAt = this.now();
   }
 }

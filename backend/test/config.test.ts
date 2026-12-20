@@ -33,6 +33,8 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.2 2026-12-20
+//      Cover the database TLS mode.
 // v1.1 2026-12-10
 //      Cover a single delivery attempt without retry delays.
 // v1.0 2026-10-03
@@ -97,6 +99,40 @@ describe('configuration', () => {
       DB_PASSWORD: 'p@ss/word',
     });
     expect(config.database.url).toBe('postgresql://app%20user:p%40ss%2Fword@db.internal:5432/spa');
+  });
+
+  it('adds verified TLS to a database URL built from DB_* settings', () => {
+    const { DATABASE_URL: _ignored, ...rest } = valid;
+    const parts = {
+      ...rest,
+      DB_HOST: 'db.internal',
+      DB_NAME: 'spa',
+      DB_USERNAME: 'app user',
+      DB_PASSWORD: 'p@ss/word',
+    };
+    expect(aws({ ...parts, DB_SSL_MODE: 'verify-full' }).database.url).toBe(
+      'postgresql://app%20user:p%40ss%2Fword@db.internal:5432/spa?sslmode=verify-full',
+    );
+    expect(aws({ ...parts, DB_SSL_MODE: 'disable' }).database.url).toBe(
+      'postgresql://app%20user:p%40ss%2Fword@db.internal:5432/spa?sslmode=disable',
+    );
+  });
+
+  it('rejects an unknown DB_SSL_MODE and a DB_SSL_MODE that cannot apply', () => {
+    const { DATABASE_URL: _ignored, ...rest } = valid;
+    expect(() =>
+      loadConfig({
+        ...rest,
+        DB_HOST: 'db.internal',
+        DB_NAME: 'spa',
+        DB_USERNAME: 'app',
+        DB_PASSWORD: 'pw',
+        DB_SSL_MODE: 'require',
+      }),
+    ).toThrow(/DB_SSL_MODE must be one of: disable, verify-full/);
+    expect(() => loadConfig({ ...valid, DB_SSL_MODE: 'verify-full' })).toThrow(
+      /DB_SSL_MODE applies only to a database URL built from the DB_\* settings/,
+    );
   });
 
   it('allows deployment overrides', () => {

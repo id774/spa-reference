@@ -19,9 +19,12 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Accept object content as a stream with its length.
 // v1.0 2026-10-03
 //      Initial release.
 
+import type { Readable } from 'node:stream';
 import type { Keyset } from '../../common/cursor.js';
 import type { RequestRecord, RequestStatus } from '../requests/domain/request.js';
 
@@ -139,7 +142,7 @@ export interface Persistence {
 }
 
 export interface ObjectStorage {
-  put(key: string, body: Buffer, contentType: string): Promise<void>;
+  put(key: string, body: Readable, contentLength: number, contentType: string): Promise<void>;
   get(key: string): Promise<{ body: NodeJS.ReadableStream; contentLength: number | undefined }>;
   delete(key: string): Promise<void>;
 }

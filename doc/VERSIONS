@@ -8,6 +8,13 @@ v1.0.1 (Release Date: TBD)
 - Claim outbox deliveries immediately before sending them, preventing later
   rows from losing their claims while waiting for earlier deliveries.
 - Allow outbox delivery to be limited to one attempt without retry delays.
+- Stop claiming outbox deliveries as soon as the backend begins to shut down.
+- Connect to Aurora over TLS with certificate verification, which the
+  deployed Aurora PostgreSQL 17 cluster requires by default.
+- Stream attachment uploads through a temporary file instead of memory.
+- Refresh Cognito signing keys for an unknown key ID at most once a minute.
+- Return 400 for extra multipart file parts, and validate attachment list
+  cursors before looking up the request.
 - Keep demo commands within the fixed Compose project and data directory,
   independently of the calling environment's project and directory settings.
 - Correct release and dependency documentation and record backend test

@@ -26,6 +26,7 @@ Nothing is silently corrected.
 | `DB_NAME` | with `DB_*` | none | Database name. | no |
 | `DB_USERNAME` | with `DB_*` | none | Database user. URL-encoded when the URL is built. | yes |
 | `DB_PASSWORD` | with `DB_*` | none | Database password. URL-encoded when the URL is built. | yes |
+| `DB_SSL_MODE` | no | none | TLS for the URL built from `DB_*`. `disable` adds `sslmode=disable` and never uses TLS. `verify-full` uses TLS that verifies the server certificate and host name. When it is unset, the URL carries no TLS parameter and the database driver's defaults apply. It applies only to a URL built from the `DB_*` settings. Setting it together with `DATABASE_URL`, or without the `DB_*` settings, fails the start-up. The CDK stack sets `verify-full`. | no |
 | `COGNITO_ISSUER` | yes | none | Issuer URL of the Cognito user pool (`https://cognito-idp.<region>.amazonaws.com/<userPoolId>`). Trailing slashes are removed. The JWKS URL is `<issuer>/.well-known/jwks.json`. | no |
 | `COGNITO_CLIENT_ID` | yes | none | App client ID that access tokens must carry as `client_id`. | no |
 | `COGNITO_USERINFO_ENDPOINT` | yes | none | Cognito UserInfo endpoint URL, used to obtain the verified email. | no |
@@ -58,7 +59,12 @@ Notes:
   single machine only. See [`GETTING_STARTED.md`](GETTING_STARTED.md), section 4.
 - **Database**: with `DATABASE_URL` unset, the URL is built from `DB_HOST`,
   `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD`. All four must be set, and
-  `DB_PORT` defaults to `5432`. A URL built this way has no query parameters.
+  `DB_PORT` defaults to `5432`. A URL built this way has no query parameters
+  unless `DB_SSL_MODE` is set. `disable` adds `sslmode=disable`, and
+  `verify-full` adds `sslmode=verify-full`. With `verify-full`, Node.js must
+  trust the server certificate. The backend image trusts the Amazon RDS
+  certificate authorities through `NODE_EXTRA_CA_CERTS` (see
+  [`DEPLOYMENT.md`](DEPLOYMENT.md)).
 - **Capability mode**: `local` is the only supported value. Any other value,
   including `remote`, fails the start-up. Routing is fixed for the lifetime of
   the process.
@@ -68,7 +74,10 @@ Notes:
 - **Prisma CLI**: `backend/prisma.config.ts` reads `DATABASE_URL` or the same
   `DB_*` variables for `prisma migrate` and friends. When none is set it falls
   back to a placeholder URL so that `prisma generate` and `prisma validate` work
-  without a database.
+  without a database. With `DB_SSL_MODE=disable` it adds `sslmode=disable`.
+  With `DB_SSL_MODE=verify-full` it adds `sslmode=require&sslaccept=strict`, so
+  that the migration engine also requires TLS and verifies the certificate
+  against the operating system's trust store.
 - **Tests**: `TEST_DATABASE_URL` (default
   `postgresql://postgres:postgres@localhost:5432/spa_test`) is read by the
   backend test suite only. See [`DEVELOPMENT.md`](DEVELOPMENT.md).

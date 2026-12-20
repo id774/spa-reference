@@ -18,6 +18,9 @@
 // - An S3 bucket (aws mode only)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Upload object content from a stream, and reject the upload instead of
+//      stopping the process when the stream fails.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -28,7 +31,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { Readable } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 import { AppError } from '../../../common/errors.js';
 import type { ObjectStorage } from '../../../capabilities/shared/ports.js';
 
@@ -39,18 +42,44 @@ export class S3ObjectStorage implements ObjectStorage {
     private readonly bucket: string,
   ) {}
 
-  async put(key: string, body: Buffer, contentType: string): Promise<void> {
-    await this.client.send(
-      new PutObjectCommand({
-        Bucket: this.bucket,
-        Key: key,
-        Body: body,
-        ContentType: contentType,
-        ContentLength: body.length,
-        ServerSideEncryption: 'AES256',
-      }),
-      { abortSignal: AbortSignal.timeout(30_000) },
-    );
+  async put(
+    key: string,
+    body: Readable,
+    contentLength: number,
+    contentType: string,
+  ): Promise<void> {
+    // The SDK does not turn an error of the content stream into a rejected
+    // request, and an unhandled stream error would stop the process. The content
+    // is therefore relayed through a stream of our own. A source error ends the
+    // relay without an error and cancels the request, and put rejects with the
+    // source error.
+    const relay = new PassThrough();
+    const transfer = new AbortController();
+    let sourceError: unknown;
+    body.on('error', (error) => {
+      sourceError ??= error;
+      transfer.abort();
+      relay.destroy();
+    });
+    body.pipe(relay);
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Body: relay,
+          ContentType: contentType,
+          ContentLength: contentLength,
+          ServerSideEncryption: 'AES256',
+        }),
+        { abortSignal: AbortSignal.any([transfer.signal, AbortSignal.timeout(30_000)]) },
+      );
+    } catch (error) {
+      throw sourceError ?? error;
+    } finally {
+      body.destroy();
+      relay.destroy();
+    }
   }
 
   async get(key: string) {

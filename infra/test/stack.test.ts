@@ -32,6 +32,8 @@
 // - See infra/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover verified TLS for the database connections.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -112,6 +114,15 @@ describe('infrastructure', () => {
       const serialized = JSON.stringify(task);
       expect(serialized).toContain('{"Name":"APP_MODE","Value":"aws"}');
       expect(serialized).not.toContain('"Value":"local"');
+    }
+  });
+
+  it('requires verified TLS for the backend and migration database connections', () => {
+    const tasks = Object.values(template.findResources('AWS::ECS::TaskDefinition'));
+    const backendTasks = tasks.filter((task) => JSON.stringify(task).includes('COGNITO_ISSUER'));
+    expect(backendTasks).toHaveLength(2);
+    for (const task of backendTasks) {
+      expect(JSON.stringify(task)).toContain('{"Name":"DB_SSL_MODE","Value":"verify-full"}');
     }
   });
 

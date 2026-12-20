@@ -22,6 +22,8 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.2 2026-12-20
+//      Claim no further delivery once a stop is requested.
 // v1.1 2026-12-10
 //      Claim each delivery immediately before calling its provider.
 // v1.0 2026-10-03
@@ -71,6 +73,7 @@ export function composeEmail(delivery: Pick<ClaimedDelivery, 'eventType' | 'payl
  */
 export class OutboxWorker {
   private running = false;
+  private stopping = false;
   private loop: Promise<void> | undefined;
   private wake: (() => void) | undefined;
 
@@ -88,7 +91,7 @@ export class OutboxWorker {
   async tick(): Promise<number> {
     await this.store.recoverStaleClaims(this.clock.now(), this.settings.maxAttempts);
     let processed = 0;
-    while (processed < this.settings.batchSize) {
+    while (processed < this.settings.batchSize && !this.stopping) {
       const [delivery] = await this.store.claim({
         now: this.clock.now(),
         limit: 1,
@@ -154,12 +157,14 @@ export class OutboxWorker {
 
   start(): void {
     if (this.loop) return;
+    this.stopping = false;
     this.running = true;
     this.loop = this.run();
   }
 
-  /** Graceful shutdown: finishes the in-flight cycle and stops polling. */
+  /** Graceful shutdown: claims no further delivery, finishes the one in progress, and stops polling. */
   async stop(): Promise<void> {
+    this.stopping = true;
     this.running = false;
     this.wake?.();
     await this.loop;

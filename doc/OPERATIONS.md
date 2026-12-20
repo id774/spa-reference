@@ -62,6 +62,8 @@ Behavior:
   immediately before each delivery. Claiming uses row locking that skips
   locked rows, so several backend tasks do not take the same row while its
   claim is valid.
+- When a backend task stops, the worker claims no further row and waits only
+  for the delivery in progress, which the provider timeout bounds.
 - Calls to SES and SNS happen outside any database transaction, with a timeout
   of 15 seconds by default. A failed delivery never rolls back the business
   change.
@@ -103,6 +105,11 @@ applied.
 - File content is stored in the S3 bucket under
   `attachments/<requestId>/<attachmentId>`. The file name is never part of the
   key. Metadata (name, type, size, uploader) is in the `attachments` table.
+- An upload is received into a directory that the backend creates for the
+  request in its operating-system temporary directory and that only the
+  backend's user can access. The file is validated there and streamed to
+  object storage. The directory and the file are deleted when the request
+  ends, whether the upload succeeds or fails.
 - The bucket blocks all public access. Browsers never receive storage
   credentials or links: uploads and downloads go through the backend, which
   checks permissions first.
@@ -130,7 +137,7 @@ Only what [`infra/lib/reference-stack.ts`](../infra/lib/reference-stack.ts) sets
 | Situation | What you see | Where to look |
 | --- | --- | --- |
 | Database unreachable | `/health/ready` returns `503`. The ALB marks the backend target unhealthy. Business requests fail with `500 INTERNAL_ERROR`. | `request failed` log lines |
-| Identity provider unavailable | `503 IDENTITY_PROVIDER_UNAVAILABLE` when the Cognito signing keys are needed but cannot be fetched, or when UserInfo cannot be reached. A token whose key is already cached keeps validating. | `jwks retrieval failed`, `userinfo request failed` |
+| Identity provider unavailable | `503 IDENTITY_PROVIDER_UNAVAILABLE` when the Cognito signing keys are needed but cannot be fetched, or when UserInfo cannot be reached. A token whose key is already cached keeps validating. After a successful key refresh, a token with an unknown key ID does not trigger another refresh for 60 seconds and fails with `401` during that time. | `jwks retrieval failed`, `userinfo request failed` |
 | Object storage unavailable | `503 OBJECT_STORAGE_UNAVAILABLE` on upload or download. The request and its other data are unaffected. | `object storage write failed`, `object storage read failed` |
 | Notification delivery failing | Business operations succeed. Rows stay `PENDING` with growing `attempt_count`, then `FAILED`. | `outbox delivery failed` log lines (fields `deliveryId`, `channel`, `attempt`, `final`) and the `outbox_deliveries` table |
 | Invalid configuration | The backend exits at start-up with code 1 and a message `Invalid configuration:` listing each problem on standard error. The frontend container exits when a required runtime variable is missing. ECS keeps trying to start replacement tasks. | Container logs |

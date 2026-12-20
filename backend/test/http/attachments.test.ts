@@ -33,11 +33,19 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover extra file parts, cursor precedence, and the temporary upload
+//      directory.
 // v1.0 2026-10-03
 //      Initial release.
 
+import type { Request, Response } from 'express';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AttachmentsController } from '../../src/bff/controllers/attachments.controller.js';
 import { createTestApp, type TestHarness } from '../support/app.js';
 import { expectContract } from '../support/contract.js';
 
@@ -50,10 +58,15 @@ const PNG = Buffer.concat([
 describe('attachment HTTP behavior', () => {
   let h: TestHarness;
   let requestId: string;
+  let uploadTmpDir: string;
+  let previousTmpDir: string | undefined;
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
   const api = () => request(h.app.getHttpServer());
 
   beforeEach(async () => {
+    previousTmpDir = process.env['TMPDIR'];
+    uploadTmpDir = await mkdtemp(join(tmpdir(), 'spa-ref-upload-'));
+    process.env['TMPDIR'] = uploadTmpDir;
     h = await createTestApp(undefined, { maxBytes: 64 });
     const created = await api()
       .post('/api/requests')
@@ -63,6 +76,9 @@ describe('attachment HTTP behavior', () => {
   });
   afterEach(async () => {
     await h.app.close();
+    if (previousTmpDir === undefined) delete process.env['TMPDIR'];
+    else process.env['TMPDIR'] = previousTmpDir;
+    await rm(uploadTmpDir, { recursive: true, force: true });
   });
 
   const upload = (
@@ -242,5 +258,106 @@ describe('attachment HTTP behavior', () => {
       .query({ cursor: first.body.nextCursor })
       .set(as('tok-requester'));
     expect(wrong.status).toBe(400);
+  });
+
+  it('rejects more than one file part as a validation error without storing anything', async () => {
+    const res = await api()
+      .post(`/api/requests/${requestId}/attachments`)
+      .set(as('tok-requester'))
+      .attach('file', PDF, { filename: 'a.pdf', contentType: 'application/pdf' })
+      .attach('file', PDF, { filename: 'b.pdf', contentType: 'application/pdf' });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      detail: 'The request body could not be parsed.',
+    });
+    expect(h.storage.objects.size).toBe(0);
+    const list = await api().get(`/api/requests/${requestId}/attachments`).set(as('tok-requester'));
+    expect(list.body.items).toEqual([]);
+  });
+
+  it('validates the list cursor before looking up the request', async () => {
+    const missingId = '00000000-0000-4000-8000-999999999999';
+    const missingWithBadCursor = await api()
+      .get(`/api/requests/${missingId}/attachments`)
+      .query({ cursor: 'not-a-cursor' })
+      .set(as('tok-requester'));
+    expect(missingWithBadCursor.status).toBe(400);
+    expect(missingWithBadCursor.body.code).toBe('VALIDATION_ERROR');
+
+    const forbiddenWithBadCursor = await api()
+      .get(`/api/requests/${requestId}/attachments`)
+      .query({ cursor: 'not-a-cursor' })
+      .set(as('tok-other'));
+    expect(forbiddenWithBadCursor.status).toBe(400);
+    expect(forbiddenWithBadCursor.body.code).toBe('VALIDATION_ERROR');
+
+    const missingWithoutCursor = await api()
+      .get(`/api/requests/${missingId}/attachments`)
+      .set(as('tok-requester'));
+    expect(missingWithoutCursor.status).toBe(404);
+    expect(missingWithoutCursor.body.code).toBe('REQUEST_NOT_FOUND');
+  });
+
+  it('removes the temporary upload file whether the upload succeeds or fails', async () => {
+    expect((await upload('tok-requester', PDF, 'doc.pdf', 'application/pdf')).status).toBe(201);
+    expect(await readdir(uploadTmpDir)).toEqual([]);
+
+    expect((await upload('tok-requester', PDF, 'a.zip', 'application/zip')).status).toBe(415);
+    expect(await readdir(uploadTmpDir)).toEqual([]);
+
+    const oversized = Buffer.concat([PDF, Buffer.alloc(65 - PDF.length)]);
+    expect((await upload('tok-requester', oversized, 'big.pdf', 'application/pdf')).status).toBe(
+      413,
+    );
+    expect(await readdir(uploadTmpDir)).toEqual([]);
+
+    const extra = await api()
+      .post(`/api/requests/${requestId}/attachments`)
+      .set(as('tok-requester'))
+      .attach('file', PDF, { filename: 'a.pdf', contentType: 'application/pdf' })
+      .attach('file', PDF, { filename: 'b.pdf', contentType: 'application/pdf' });
+    expect(extra.status).toBe(400);
+    expect(await readdir(uploadTmpDir)).toEqual([]);
+  });
+
+  it('stages the upload in a directory that only the backend user can access', async () => {
+    let entriesDuringPut: string[] = [];
+    let dirModeDuringPut: number | undefined;
+    h.storage.beforePut = async () => {
+      entriesDuringPut = await readdir(uploadTmpDir);
+      if (entriesDuringPut.length === 1) {
+        const info = await stat(join(uploadTmpDir, entriesDuringPut[0]!));
+        dirModeDuringPut = info.mode & 0o777;
+      }
+    };
+    const res = await upload('tok-requester', PDF, 'doc.pdf', 'application/pdf');
+    expect(res.status).toBe(201);
+    expect(entriesDuringPut).toHaveLength(1);
+    expect(entriesDuringPut[0]).toMatch(/^spa-ref-upload-/);
+    expect(dirModeDuringPut).toBe(0o700);
+    expect(await readdir(uploadTmpDir)).toEqual([]);
+  });
+
+  it('reports an unusable temporary directory as an internal error', async () => {
+    process.env['TMPDIR'] = join(uploadTmpDir, 'missing');
+    const res = await upload('tok-requester', PDF, 'doc.pdf', 'application/pdf');
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe('INTERNAL_ERROR');
+    expect(h.storage.objects.size).toBe(0);
+  });
+
+  it('ends an upload whose client disconnected before parsing and removes its directory', async () => {
+    const controller = h.app.get(AttachmentsController);
+    const req = {
+      destroyed: true,
+      is: () => 'multipart/form-data',
+    } as unknown as Request;
+    const res = {} as unknown as Response;
+    await expect(controller.upload(req, res, requestId)).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      detail: 'The request was closed before its body was received.',
+    });
+    expect(await readdir(uploadTmpDir)).toEqual([]);
   });
 });
