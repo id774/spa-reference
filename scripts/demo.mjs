@@ -28,10 +28,12 @@
 //     npm run demo:reset
 //
 // Requirements:
-// - Node.js 24.x
+// - Node.js 24 or later
 // - Docker with Compose v2
 //
 // Version History:
+// v1.2 2026-12-20
+//      Accept Node.js 24 or later, as the package manifest allows.
 // v1.1 2026-12-10
 //      Fix the demo project and data directory. This changes the behavior of
 //      demo commands that previously inherited either setting from the caller.
@@ -49,7 +51,7 @@ const win = process.platform === 'win32';
 const npm = win ? 'npm.cmd' : 'npm';
 const docker = win ? 'docker.exe' : 'docker';
 
-const REQUIRED_NODE_MAJOR = 24;
+const MINIMUM_NODE_MAJOR = 24;
 const HOST = '127.0.0.1';
 const PORTS = { frontend: 5173, backend: 3000, postgres: 55432 };
 const SPA_URL = `http://${HOST}:${PORTS.frontend}/`;
@@ -82,10 +84,10 @@ function dockerSync(args, options = {}) {
 
 function checkNode() {
   const major = Number(process.versions.node.split('.')[0]);
-  if (major !== REQUIRED_NODE_MAJOR) {
+  if (!(major >= MINIMUM_NODE_MAJOR)) {
     fail(
-      `Local demo cannot start: Node.js ${REQUIRED_NODE_MAJOR} is required.\n` +
-        `  expected: Node.js ${REQUIRED_NODE_MAJOR}.x\n` +
+      `Local demo cannot start: Node.js ${MINIMUM_NODE_MAJOR} or later is required.\n` +
+        `  expected: Node.js ${MINIMUM_NODE_MAJOR} or later\n` +
         `  actual:   Node.js ${process.versions.node}\n` +
         'Switch to Node.js 24 (`nvm use` reads .nvmrc), run `npm ci` again, then `npm run demo`.',
     );

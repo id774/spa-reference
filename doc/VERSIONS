@@ -13,12 +13,23 @@ v1.0.1 (Release Date: TBD)
   deployed Aurora PostgreSQL 17 cluster requires by default.
 - Stream attachment uploads through a temporary file instead of memory.
 - Refresh Cognito signing keys for an unknown key ID at most once a minute.
-- Return 400 for extra multipart file parts, and validate attachment list
-  cursors before looking up the request.
+- Require an expiry claim in Cognito access tokens.
+- Return 400 for extra multipart file parts and JSON requests without a body,
+  and validate attachment list cursors before looking up the request.
+- Count the 255-character limit of attachment file names in characters.
+- Validate the log level, listen host, database port, and outbox poll interval
+  at start-up.
+- Record the capability in log lines, translate AWS SDK errors in the AWS
+  adapters, and record why a delivery failed when its last claim expired.
+- Keep the browser session when only the role reload after a token refresh
+  fails.
+- Keep a download link until the browser has started the download, and
+  describe the request list correctly for Requesters who are Administrators.
 - Keep demo commands within the fixed Compose project and data directory,
   independently of the calling environment's project and directory settings.
-- Correct release and dependency documentation and record backend test
-  prerequisites consistently.
+- Let the local demo start on Node.js 24 or later, as the manifest allows.
+- Correct release, dependency, and user documentation, remove an unused
+  OpenAPI response, and record backend test prerequisites consistently.
 
 v1.0 (2026-10-04)
 -----------------

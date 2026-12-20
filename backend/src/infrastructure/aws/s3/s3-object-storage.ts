@@ -1,9 +1,9 @@
 // backend/src/infrastructure/aws/s3/s3-object-storage.ts: Amazon S3 object storage adapter
 //
 // Description:
-// Implements the object-storage port with Amazon S3. SDK types stop here, and
-// storage failures are translated into application errors without exposing
-// provider messages.
+// Implements the object-storage port with Amazon S3. SDK types stop here.
+// Provider failures become infrastructure errors that do not carry provider
+// messages, and a missing object is an application error.
 //
 // Author: id774 (More info: https://id774.net)
 // Source Code: https://github.com/id774/spa-reference
@@ -20,22 +20,24 @@
 // Version History:
 // v1.1 2026-12-20
 //      Upload object content from a stream, and reject the upload instead of
-//      stopping the process when the stream fails.
+//      stopping the process when the stream fails. Report provider failures as
+//      infrastructure errors without the provider's message.
 // v1.0 2026-10-03
 //      Initial release.
 
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  type GetObjectCommandOutput,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { PassThrough, Readable } from 'node:stream';
-import { AppError } from '../../../common/errors.js';
+import { AppError, InfrastructureError, providerFailure } from '../../../common/errors.js';
 import type { ObjectStorage } from '../../../capabilities/shared/ports.js';
 
-/** S3 adapter. SDK types stop here, and failures become application errors. */
+/** S3 adapter. SDK types stop here, and provider failures become infrastructure errors. */
 export class S3ObjectStorage implements ObjectStorage {
   constructor(
     private readonly client: S3Client,
@@ -75,7 +77,8 @@ export class S3ObjectStorage implements ObjectStorage {
         { abortSignal: AbortSignal.any([transfer.signal, AbortSignal.timeout(30_000)]) },
       );
     } catch (error) {
-      throw sourceError ?? error;
+      if (sourceError !== undefined) throw sourceError;
+      throw providerFailure('S3 PutObject', error);
     } finally {
       body.destroy();
       relay.destroy();
@@ -83,24 +86,30 @@ export class S3ObjectStorage implements ObjectStorage {
   }
 
   async get(key: string) {
+    let output: GetObjectCommandOutput;
     try {
-      const output = await this.client.send(
-        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
-        { abortSignal: AbortSignal.timeout(30_000) },
-      );
-      if (!(output.Body instanceof Readable)) throw new Error('unexpected S3 body type');
-      return { body: output.Body as NodeJS.ReadableStream, contentLength: output.ContentLength };
+      output = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
+        abortSignal: AbortSignal.timeout(30_000),
+      });
     } catch (error) {
       // Metadata exists but the object does not: an inconsistency, not an outage.
       if (error instanceof NoSuchKey)
         throw new AppError('INTERNAL_ERROR', undefined, { cause: error });
-      throw error;
+      throw providerFailure('S3 GetObject', error);
     }
+    if (!(output.Body instanceof Readable)) {
+      throw new InfrastructureError('S3 GetObject returned an unexpected body type');
+    }
+    return { body: output.Body as NodeJS.ReadableStream, contentLength: output.ContentLength };
   }
 
   async delete(key: string): Promise<void> {
-    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }), {
-      abortSignal: AbortSignal.timeout(15_000),
-    });
+    try {
+      await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }), {
+        abortSignal: AbortSignal.timeout(15_000),
+      });
+    } catch (error) {
+      throw providerFailure('S3 DeleteObject', error);
+    }
   }
 }

@@ -21,6 +21,8 @@
 // - zod 4
 //
 // Version History:
+// v1.1 2026-12-20
+//      Validate a request that declares an empty body as an empty JSON object.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -64,6 +66,9 @@ export function parseListQuery(query: Request['query']): ListInput {
  * that an unauthenticated caller always receives 401 first.
  */
 export async function readJsonBody(req: Request, res: Response): Promise<unknown> {
+  // A request that declares an empty body has no media type to check. It is
+  // validated as an empty JSON object, so missing fields are reported as 400.
+  if (req.headers['content-length'] === '0') return {};
   if (req.is('application/json') === false) {
     throw new AppError('UNSUPPORTED_MEDIA_TYPE', 'The request body must be application/json.');
   }

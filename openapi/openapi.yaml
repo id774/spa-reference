@@ -703,17 +703,6 @@ components:
             detail: The request is not in a state that can be approved.
             code: REQUEST_INVALID_STATE
             traceId: example-trace-id
-    ObjectStorageUnavailable:
-      description: Object storage is unavailable (`OBJECT_STORAGE_UNAVAILABLE`).
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-          example:
-            title: Object storage unavailable
-            status: 503
-            code: OBJECT_STORAGE_UNAVAILABLE
-            traceId: example-trace-id
     PayloadTooLarge:
       description: The uploaded file exceeds the configured maximum size (`PAYLOAD_TOO_LARGE`).
       content:

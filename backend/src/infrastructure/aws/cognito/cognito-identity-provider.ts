@@ -25,7 +25,8 @@
 //
 // Version History:
 // v1.1 2026-12-20
-//      Refresh the JWKS for an unknown key ID at most once every 60 seconds.
+//      Refresh the JWKS for an unknown key ID at most once every 60 seconds,
+//      and require the exp claim.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -100,6 +101,7 @@ export class CognitoIdentityProvider implements IdentityProvider {
         issuer: this.settings.issuer,
         algorithms: ['RS256'],
         clockTolerance: CLOCK_SKEW_SECONDS,
+        requiredClaims: ['exp'],
       }));
     } catch (error) {
       throw unauthenticated(error);

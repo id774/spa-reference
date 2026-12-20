@@ -24,6 +24,7 @@
 //     - Database URL from parts with encoded credentials
 //     - Bootstrap failure on missing or invalid values
 //     - Runtime mode selection and its validation
+//     - Validation and defaults of the listen host, log level, and database port
 //
 // Requirements:
 // - Node.js 24 or later
@@ -34,7 +35,8 @@
 //
 // Version History:
 // v1.2 2026-12-20
-//      Cover the database TLS mode.
+//      Cover the database TLS mode, and the validation and defaults of the
+//      listen host, log level, database port, and poll interval.
 // v1.1 2026-12-10
 //      Cover a single delivery attempt without retry delays.
 // v1.0 2026-10-03
@@ -118,6 +120,45 @@ describe('configuration', () => {
     );
   });
 
+  it('validates DB_PORT for a database URL built from DB_* settings', () => {
+    const { DATABASE_URL: _ignored, ...rest } = valid;
+    const parts = {
+      ...rest,
+      DB_HOST: 'db.internal',
+      DB_NAME: 'spa',
+      DB_USERNAME: 'app',
+      DB_PASSWORD: 'secret',
+    };
+    expect(aws({ ...parts, DB_PORT: '6543' }).database.url).toBe(
+      'postgresql://app:secret@db.internal:6543/spa',
+    );
+    expect(aws({ ...parts, DB_PORT: '' }).database.url).toBe(
+      'postgresql://app:secret@db.internal:5432/spa',
+    );
+    for (const port of ['0', '65536', 'abc']) {
+      expect(() => loadConfig({ ...parts, DB_PORT: port }), port).toThrow(
+        /DB_PORT must be an integer between 1 and 65535/,
+      );
+    }
+  });
+
+  it('uses the defaults for an empty listen host and log level', () => {
+    const config = aws({ ...valid, HOST: '', LOG_LEVEL: '' });
+    expect(config.http.host).toBe('0.0.0.0');
+    expect(config.logLevel).toBe('info');
+    expect(aws({ ...valid, LOG_LEVEL: 'debug' }).logLevel).toBe('debug');
+  });
+
+  it('accepts the silent log level, which turns logging off', () => {
+    expect(aws({ ...valid, LOG_LEVEL: 'silent' }).logLevel).toBe('silent');
+  });
+
+  it('names the accepted log levels when LOG_LEVEL is invalid', () => {
+    expect(() => loadConfig({ ...valid, LOG_LEVEL: 'verbose' })).toThrow(
+      /LOG_LEVEL must be one of: trace, debug, info, warn, error, fatal, silent/,
+    );
+  });
+
   it('rejects an unknown DB_SSL_MODE and a DB_SSL_MODE that cannot apply', () => {
     const { DATABASE_URL: _ignored, ...rest } = valid;
     expect(() =>
@@ -191,6 +232,8 @@ describe('configuration', () => {
     ['a provider timeout above 15 seconds', { OUTBOX_PROVIDER_TIMEOUT_MS: '20000' }],
     ['a remote capability', { CAPABILITY_REQUESTS_MODE: 'remote' }],
     ['a malformed issuer', { COGNITO_ISSUER: 'not a url' }],
+    ['an unknown log level', { LOG_LEVEL: 'verbose' }],
+    ['a poll interval above the timer limit', { OUTBOX_POLL_INTERVAL_MS: '2147483648' }],
   ];
   for (const [label, override] of invalid) {
     it(`fails bootstrap for ${label}`, () => {

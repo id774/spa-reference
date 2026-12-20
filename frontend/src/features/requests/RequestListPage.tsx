@@ -17,6 +17,8 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Describe the request list as every request for an Administrator.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -75,7 +77,11 @@ export function RequestListPage() {
     <>
       <PageHeader
         title={heading}
-        description={isRequester ? 'Requests you have created.' : 'Every request in the system.'}
+        description={
+          roles.includes('Administrator')
+            ? 'Every request in the system.'
+            : 'Requests you have created.'
+        }
         actions={
           isRequester ? (
             <Link to="/requests/new" className={buttonClass('primary')}>

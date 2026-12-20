@@ -220,7 +220,8 @@ Milestone 3 criteria for AWS in
 | --- | --- |
 | The signed-out screen when you did not expect it | Your session ended (it is kept in memory only, so reloading the page ends it, and so does the server rejecting your session). Press **Sign in**. |
 | "Forbidden" | Your role does not allow that action or that request. |
-| "Validation error" | Something you entered is not acceptable (for example an empty title, or a file that is too large or of an unsupported type). Fix it and try again. |
+| "Validation error" | Something you entered is not acceptable (for example an empty title or an empty file). Fix it and try again. |
+| "Payload too large" or "Unsupported media type" | The file is too large, or its type is not supported. Choose another file and try again. |
 | "Concurrency conflict" | Someone else (or another window of yours) changed the request after you opened it. Press **Reload request** and try again. |
 | "Invalid state transition" | The request is not in a state that allows that action (for example, it was already decided). Reload to see its current state. |
 | "Identity provider unavailable" or "Object storage unavailable" | A supporting service is temporarily unavailable. Try again later. |

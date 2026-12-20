@@ -17,6 +17,8 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Add a failing session reload after a token refresh.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -54,6 +56,8 @@ export class FakeBackend {
   rolesAfterRefresh: SessionRole[] | null = null;
   expiresInSeconds = 3600;
   failRefresh = false;
+  /** Makes GET /api/session fail with 500 once a token has been refreshed. */
+  failSessionAfterRefresh = false;
   private tokenCounter = 0;
   private idCounter = 0;
 
@@ -93,6 +97,12 @@ export class FakeBackend {
     const path = url.pathname;
 
     if (path === '/api/session') {
+      if (
+        this.failSessionAfterRefresh &&
+        this.tokenGrants.some((grant) => grant.get('grant_type') === 'refresh_token')
+      ) {
+        return problem(500, 'INTERNAL_ERROR', 'Internal error');
+      }
       const identity = this.tokenIdentities.get(authorization.replace('Bearer ', ''));
       return json(identity ?? { subject: this.subject, roles: this.roles });
     }

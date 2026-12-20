@@ -34,7 +34,8 @@
 //
 // Version History:
 // v1.1 2026-12-20
-//      Cover the minimum interval between JWKS refreshes.
+//      Cover the minimum interval between JWKS refreshes, and a token without
+//      an expiry.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -66,7 +67,7 @@ interface TokenOptions {
   tokenUse?: string;
   scope?: string;
   groups?: unknown;
-  expiresInSeconds?: number;
+  expiresInSeconds?: number | null;
   sub?: string;
   alg?: string;
 }
@@ -79,13 +80,16 @@ async function token(options: TokenOptions = {}): Promise<string> {
     scope: options.scope ?? 'openid email',
   };
   if (options.groups !== null) claims['cognito:groups'] = options.groups ?? ['Requester'];
-  return new SignJWT(claims)
+  const builder = new SignJWT(claims)
     .setProtectedHeader({ alg: options.alg ?? 'RS256', kid: options.kid ?? 'key-1' })
     .setIssuer(options.issuer ?? ISSUER)
     .setSubject(options.sub ?? 'sub-1')
-    .setIssuedAt(now - 100)
-    .setExpirationTime(now + (options.expiresInSeconds ?? 600))
-    .sign(options.key ?? primary.privateKey);
+    .setIssuedAt(now - 100);
+  // null leaves out the exp claim.
+  if (options.expiresInSeconds !== null) {
+    builder.setExpirationTime(now + (options.expiresInSeconds ?? 600));
+  }
+  return builder.sign(options.key ?? primary.privateKey);
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -149,6 +153,7 @@ describe('Cognito access token validation', () => {
     ['the wrong token_use', { tokenUse: 'id' }],
     ['a missing email scope', { scope: 'openid' }],
     ['a missing openid scope', { scope: 'email' }],
+    ['a token without an expiry', { expiresInSeconds: null }],
   ];
   for (const [label, options] of rejected) {
     it(`rejects ${label}`, async () => {

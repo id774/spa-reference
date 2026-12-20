@@ -22,7 +22,7 @@
 // Version History:
 // v1.1 2026-12-20
 //      Validate uploads from a content probe instead of the whole file in
-//      memory.
+//      memory, and count the file-name limit in characters.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -150,7 +150,10 @@ export function normalizeMediaType(declared: string): AcceptedMediaType | null {
 /** The multipart file name is display metadata only. It is never a storage path. */
 export function validateFileName(raw: string): { ok: true; name: string } | { ok: false } {
   const name = raw.normalize('NFC');
-  if (name.length === 0 || name.length > 255) return { ok: false };
+  // The limit counts characters (code points), as OpenAPI maxLength and the
+  // VarChar(255) column do, not UTF-16 code units.
+  const length = Array.from(name).length;
+  if (length === 0 || length > 255) return { ok: false };
   // eslint-disable-next-line no-control-regex
   if (/[/\\\u0000-\u001f\u007f]/.test(name)) return { ok: false };
   return { ok: true, name };

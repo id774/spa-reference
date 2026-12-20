@@ -22,6 +22,7 @@
 //     - Level distinctions
 //     - Redaction of secrets in fields
 //     - Sanitized and bounded error descriptions
+//     - Capability recorded by the dispatcher
 //
 // Requirements:
 // - Node.js 24 or later
@@ -31,11 +32,15 @@
 //   postgresql://postgres:postgres@localhost:5432/spa_test)
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover the capability recorded by the dispatcher.
 // v1.0 2026-10-03
 //      Initial release.
 
 import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
+import type { LocalCapabilities } from '../src/bff/app-services.js';
+import { CapabilityDispatcher } from '../src/bff/routing/capability-dispatcher.js';
 import { runWithContext } from '../src/common/context.js';
 import { createLogger, describeError } from '../src/common/logging.js';
 
@@ -106,5 +111,22 @@ describe('structured logging', () => {
     const described = describeError(new Error(`failed with Bearer ${jwt} and ${jwt}`));
     expect(described).not.toContain('eyJ');
     expect(describeError(new Error('x'.repeat(2000))).length).toBeLessThanOrEqual(500);
+  });
+
+  it('names the capability that the dispatcher resolved for the request', () => {
+    const out = capture();
+    const logger = createLogger('info', out.stream);
+    const dispatcher = new CapabilityDispatcher({
+      routing: { requests: 'local', approvals: 'local', attachments: 'local', audit: 'local' },
+      capabilities: {} as LocalCapabilities,
+    });
+    runWithContext({ traceId: 'trace-dispatch' }, () => {
+      dispatcher.resolve('approvals');
+      logger.info('after dispatch');
+    });
+    expect(out.records()[0]).toMatchObject({
+      traceId: 'trace-dispatch',
+      capability: 'approvals',
+    });
   });
 });

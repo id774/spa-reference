@@ -2,7 +2,9 @@
 //
 // Description:
 // Defines the stable application error codes with their HTTP statuses and
-// titles, and the AppError type used for expected failures.
+// titles, the AppError type used for expected failures, and the
+// InfrastructureError type that infrastructure adapters raise for provider
+// failures.
 //
 // The detail of an AppError is shown to clients, so it must never contain
 // provider messages, SQL, stack traces, or secrets. The codes are specified in
@@ -19,6 +21,9 @@
 // - See backend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Add InfrastructureError for provider failures translated by
+//      infrastructure adapters.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -77,4 +82,22 @@ export class AppError extends Error {
   get status(): number {
     return ERROR_STATUS[this.code];
   }
+}
+
+/**
+ * A failure of an external provider, raised by an infrastructure adapter. The
+ * message names the operation and never contains the provider's message. The
+ * provider error is kept as the cause.
+ */
+export class InfrastructureError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'InfrastructureError';
+  }
+}
+
+/** Translates a provider failure of `operation`, keeping only the provider error name. */
+export function providerFailure(operation: string, cause: unknown): InfrastructureError {
+  const name = cause instanceof Error ? cause.name : 'unknown error';
+  return new InfrastructureError(`${operation} failed: ${name}`, { cause });
 }

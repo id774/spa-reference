@@ -20,6 +20,7 @@
 // Test Cases:
 //     - Requester draft, edit, attach, and submit
 //     - Attachment list rebuilt from the list endpoint
+//     - Download URL kept until the download has started
 //     - Approver approve and reject
 //     - Administrator request list and audit filter
 //
@@ -30,6 +31,8 @@
 // - See frontend/package.json for workspace dependencies
 //
 // Version History:
+// v1.1 2026-12-20
+//      Cover the timing of the download URL revocation.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -170,6 +173,31 @@ describe('attachment metadata rediscovery', () => {
     await signIn(harness, `/requests/${request.id}`);
     expect(await screen.findByText('evidence.pdf')).toBeInTheDocument();
     expect(screen.queryByLabelText('Attach a file')).not.toBeInTheDocument();
+  });
+
+  it('keeps the download URL until the browser has started the download', async () => {
+    const request = backend.seedRequest({ status: 'DRAFT' });
+    backend.attachments.set(request.id, [
+      {
+        id: backend.nextId(),
+        requestId: request.id,
+        fileName: 'one.pdf',
+        mediaType: 'application/pdf',
+        sizeBytes: 10,
+        uploadedBy: 'user-1',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    let revokedRightAfterClick: boolean | undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
+      queueMicrotask(() => {
+        revokedRightAfterClick = vi.mocked(URL.revokeObjectURL).mock.calls.length > 0;
+      });
+    });
+    await signIn(harness, `/requests/${request.id}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download one.pdf' }));
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test'));
+    expect(revokedRightAfterClick).toBe(false);
   });
 });
 

@@ -22,6 +22,8 @@
 // - PostgreSQL-compatible database
 //
 // Version History:
+// v1.1 2026-12-20
+//      Record the expired claim as the failure reason at the attempt limit.
 // v1.0 2026-10-03
 //      Initial release.
 
@@ -58,7 +60,7 @@ export class PrismaOutboxStore implements OutboxStore {
       UPDATE outbox_deliveries
       SET status = 'FAILED'::"OutboxStatus", claim_token = NULL, claimed_at = NULL,
           claim_expires_at = NULL,
-          last_error = COALESCE(last_error, 'claim expired at the attempt limit')
+          last_error = 'claim expired at the attempt limit'
       WHERE status = 'PROCESSING'::"OutboxStatus"
         AND claim_expires_at <= ${now}::timestamptz
         AND attempt_count >= ${maxAttempts}::int`;

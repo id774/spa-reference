@@ -20,6 +20,7 @@
 //     - Upload stream content with its declared length
 //     - Reject with the source error when the stream fails after a chunk
 //     - Reject with the source error when the file cannot be opened
+//     - Translation of provider errors and of a missing object
 //
 // Requirements:
 // - Node.js 24 or later
@@ -39,6 +40,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { InfrastructureError } from '../../src/common/errors.js';
 import { S3ObjectStorage } from '../../src/infrastructure/aws/s3/s3-object-storage.js';
 
 interface RecordedRequest {
@@ -52,8 +54,10 @@ describe('S3ObjectStorage', () => {
   let client: S3Client;
   let storage: S3ObjectStorage;
   let requests: RecordedRequest[];
+  let response: { status: number; body: string };
 
   beforeEach(async () => {
+    response = { status: 200, body: '' };
     requests = [];
     server = createServer((req, res) => {
       const chunks: Buffer[] = [];
@@ -67,8 +71,9 @@ describe('S3ObjectStorage', () => {
           path: new URL(req.url ?? '/', 'http://127.0.0.1').pathname,
           body: Buffer.concat(chunks).toString('utf8'),
         });
-        res.statusCode = 200;
-        res.end();
+        res.statusCode = response.status;
+        if (response.body !== '') res.setHeader('Content-Type', 'application/xml');
+        res.end(response.body);
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -118,5 +123,41 @@ describe('S3ObjectStorage', () => {
     await expect(
       storage.put('attachments/a/b', createReadStream(missing), 1000, 'application/octet-stream'),
     ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('translates a provider error without its message', async () => {
+    response = {
+      status: 403,
+      body: '<Error><Code>AccessDenied</Code><Message>provider detail</Message></Error>',
+    };
+    const failures: Array<[() => Promise<unknown>, string]> = [
+      [
+        () =>
+          storage.put('attachments/a/b', Readable.from([Buffer.from('hello')]), 5, 'text/plain'),
+        'S3 PutObject failed: AccessDenied',
+      ],
+      [() => storage.get('attachments/a/b'), 'S3 GetObject failed: AccessDenied'],
+      [() => storage.delete('attachments/a/b'), 'S3 DeleteObject failed: AccessDenied'],
+    ];
+    for (const [call, message] of failures) {
+      const error = await call().then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+      expect(error, message).toBeInstanceOf(InfrastructureError);
+      expect((error as Error).message).toBe(message);
+      expect((error as Error).cause).toMatchObject({ name: 'AccessDenied' });
+    }
+  });
+
+  it('reports a missing object as an internal application error', async () => {
+    response = {
+      status: 404,
+      body: '<Error><Code>NoSuchKey</Code><Message>gone</Message></Error>',
+    };
+    await expect(storage.get('attachments/a/b')).rejects.toMatchObject({
+      name: 'AppError',
+      code: 'INTERNAL_ERROR',
+    });
   });
 });

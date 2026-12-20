@@ -19,10 +19,10 @@ Nothing is silently corrected.
 | `LOCAL_DATA_DIR` | no | `../.local` | Local mode only: directory for attachments and delivery records. The demo launch commands set it to `.local/` in the repository root. An independently started backend can use a different directory. | no |
 | `HOST` | no | `0.0.0.0` (`127.0.0.1` in local mode) | Interface to listen on. | no |
 | `PORT` | no | `3000` | Port to listen on. Integer `1`-`65535`. | no |
-| `LOG_LEVEL` | no | `info` | Log level passed to the logger (`trace`, `debug`, `info`, `warn`, `error`, or `fatal`). | no |
+| `LOG_LEVEL` | no | `info` | Log level passed to the logger: `trace`, `debug`, `info`, `warn`, `error`, `fatal`, or `silent`, which turns logging off. Any other value fails the start-up. | no |
 | `DATABASE_URL` | one of the two database forms | none | Full PostgreSQL connection URL. Wins over `DB_*` when set. Passed to the driver unchanged. | yes (contains credentials) |
 | `DB_HOST` | with `DB_*` | none | Database host. | no |
-| `DB_PORT` | no | `5432` | Database port, used with `DB_*`. | no |
+| `DB_PORT` | no | `5432` | Database port, used with `DB_*`. Integer `1`-`65535`. | no |
 | `DB_NAME` | with `DB_*` | none | Database name. | no |
 | `DB_USERNAME` | with `DB_*` | none | Database user. URL-encoded when the URL is built. | yes |
 | `DB_PASSWORD` | with `DB_*` | none | Database password. URL-encoded when the URL is built. | yes |
@@ -35,7 +35,7 @@ Nothing is silently corrected.
 | `SES_SENDER` | yes | none | From address of notification email. It must be a verified SES identity. | no |
 | `SNS_TOPIC_ARN` | yes | none | Topic that receives the published events. | no |
 | `ATTACHMENT_MAX_BYTES` | no | `10485760` (10 MiB) | Maximum attachment size. Integer `1`-`104857600` (100 MiB). | no |
-| `OUTBOX_POLL_INTERVAL_MS` | no | `5000` | Delay between outbox polling cycles. Integer `>= 1`. | no |
+| `OUTBOX_POLL_INTERVAL_MS` | no | `5000` | Delay between outbox polling cycles. Integer `1`-`2147483647`. | no |
 | `OUTBOX_MAX_ATTEMPTS` | no | `5` | Automatic delivery attempts before a delivery becomes `FAILED`. Integer `1`-`20`. | no |
 | `OUTBOX_RETRY_DELAYS_SECONDS` | no | `30,120,600,1800` (empty when maximum attempts is 1) | Comma-separated delay after each failed attempt. Positive integers, exactly `OUTBOX_MAX_ATTEMPTS - 1` values. When maximum attempts is 1, omit this setting or set it to an empty string. | no |
 | `OUTBOX_CLAIM_LEASE_SECONDS` | no | `60` | Lease of a claimed delivery. Integer `>= 1`, and longer than `OUTBOX_PROVIDER_TIMEOUT_MS`. | no |
